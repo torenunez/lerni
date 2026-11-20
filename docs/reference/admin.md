@@ -123,7 +123,8 @@ All in the home server's local time, set in `src/lerni/student/schedule.py`: cha
 
 | Job | When |
 |---|---|
-| The night job: yesterday's held items deleted, bridges shortlisted by meaning, the morning plan, the day's races and first passage | 02:00, again every half hour until 06:00 if a call fails |
+| Yesterday's held items deleted | 00:00 |
+| The night job: bridges shortlisted by meaning, the morning plan, the day's races and first passage | 09:00, after the home internet's nightly outage; again every half hour until 12:00 if a call fails |
 | The nightly copy, then the stats copy rebuilt | 03:00 |
 | A few races' worth | At each start |
 

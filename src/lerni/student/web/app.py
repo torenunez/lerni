@@ -42,10 +42,11 @@ from lerni.student.race import AHEAD_RACES, NIGHT_RACES, Quizzer, RaceDesk  # no
 from lerni.student.reading import FIRST_RACE, ReadingDesk, ReadingStore  # noqa: E402
 from lerni.student.results import ResultsLog  # noqa: E402
 from lerni.student.schedule import (  # noqa: E402
-    NIGHT_HOUR,
     NIGHT_TRIES,
+    PURGE_HOUR,
     RETRY_SECONDS,
     WAIT_SECONDS,
+    WRITE_HOUR,
     seconds_until,
 )
 from lerni.student.signin import SignIn, cookie_name, load_secret  # noqa: E402
@@ -326,7 +327,7 @@ def write_ahead(
 
 def night_tries(races: Any, students: Any, morning: Any = None, wait: Any = time.sleep) -> None:
     """The night job (v4.16): the plan and the day's races, tried again every half hour until
-    06:00 while something failed; each try skips what's done (a plan that ran, races held)."""
+    12:00 while something failed; each try skips what's done (a plan that ran, races held)."""
     for n in range(NIGHT_TRIES):
         if n:
             wait(RETRY_SECONDS)
@@ -484,14 +485,20 @@ def build_app(
     # production only (a labelled server is development): a restart loses held questions
     if races is not None and not label:
 
-        def nights() -> None:  # and the night job each night, before anyone races
+        def nights() -> None:  # and the night job each day, once the home internet is back
             while True:
-                time.sleep(seconds_until(NIGHT_HOUR, datetime.now()))
+                time.sleep(seconds_until(WRITE_HOUR, datetime.now()))
                 night_tries(races, students, morning)
+
+        def midnights() -> None:  # yesterday's held items go as their day ends (rule 6)
+            while True:
+                time.sleep(seconds_until(PURGE_HOUR, datetime.now()))
+                races.purge_ahead(date.today())  # never raises
 
         # in the background: the morning call takes a minute, and the server starts now
         threading.Thread(target=write_ahead, args=(races, students, morning), daemon=True).start()
         threading.Thread(target=nights, daemon=True).start()
+        threading.Thread(target=midnights, daemon=True).start()
 
     def plays(username: str) -> bool:  # supervised students and educators earn ⭐
         try:
