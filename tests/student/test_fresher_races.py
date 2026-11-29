@@ -116,6 +116,9 @@ def test_the_morning_write_ahead_holds_a_few_races(tmp_path):
     held = races._held("sam", date.today())
     assert len(held) >= AHEAD_RACES * QUESTIONS_PER_RACE and len(races.quizzer.prompts) == 2
     assert seconds_until(5, datetime(2026, 11, 10, 23, 0)) == 6 * 3600  # next 5:00, tomorrow
+    # regression (v4.17.1): the writing waits out the home internet's outage, about 00:00–09:00
+    from lerni.student.schedule import NIGHT_TRIES, RETRY_SECONDS, WRITE_HOUR
+    assert WRITE_HOUR >= 9 and WRITE_HOUR + (NIGHT_TRIES - 1) * RETRY_SECONDS / 3600 <= 12
 
 
 def test_a_race_never_waits_for_the_write_ahead_to_finish(tmp_path, monkeypatch):
