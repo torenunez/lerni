@@ -9,7 +9,7 @@ and one more open answer, said aloud or typed and graded by Claude.
 On disk under ``<data root>/reading/``: the educator's sources (``sources.json``), each
 student's level, kind turn, and the titles read (``<user>.json``, labels and numbers), and one
 passage written ahead (``ahead/<user>.json``, deleted when its day ends). Never what a student
-said or typed (not yet kept). Standard library only.
+said or typed: that's in the question ledger (v4.17.3). Standard library only.
 """
 
 from __future__ import annotations
@@ -663,10 +663,12 @@ class ReadingDesk:
         writer: Any,
         log: Any = None,
         fetch: Callable[[str], str] = fetch_text,
+        ledger: Any = None,
     ) -> None:
         self.store, self.maps = store, maps
         self.writer = writer  # the race's small model: writes, checks blind, and grades
         self.log = log  # a worrying or unchecked open answer goes where Chat's are
+        self.ledger = ledger  # each passage as written (v4.17.3); None: not kept
         self.fetch = fetch  # tests replace it: no network
         self.rng = random.Random()  # shuffles and source ties; tests may replace it
         self._busy: dict[str, threading.Thread] = {}  # writing ahead now, per student
@@ -853,8 +855,8 @@ class ReadingDesk:
 
     def check(self, username: str, item: Typed, text: str, today: date) -> Checked:
         """An order by code; an open answer by Claude (with one nudge for a bare noun, as
-        ``again``). What was said or typed stays in memory, except a worrying one, which goes
-        to the conversation log as a bonus answer's does."""
+        ``again``). What was typed goes to the question ledger (from the race); a worrying one also
+        goes to the conversation log, as a bonus answer's does."""
         if item.label.endswith(":order"):  # taps, as "2,0,1"
             right = ",".join(x.strip() for x in text.split(",")) == item.key
             return Checked(right, item.answer, "In order!" if right else "")
@@ -896,13 +898,9 @@ class ReadingDesk:
 
     def _log_written(self, username: str, p: Passage, today: date) -> None:
         # every passage written, raced or not: its text, questions, and writing prompts
-        if self.log is None:
-            return
-        try:  # best effort: the race never waits on the log
-            self.log.write(username, {"question": p.title, "answer": "", "tags": {
-                "passage": {"written": today.isoformat(), **asdict(p)}}})
-        except Exception:  # noqa: BLE001 - the passage is held either way
-            pass
+        if self.ledger is not None:  # never raises: the passage is held either way
+            self.ledger.add(username, "write", writer="passage", written=today.isoformat(),
+                            model=getattr(self.writer, "model", ""), **asdict(p))  # kind, day
 
     def _keep(self, username: str, question: str, text: str, tag: str) -> None:
         # a worrying or unchecked answer: the admin reads it in the logs, as for the bonus

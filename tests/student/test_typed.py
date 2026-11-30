@@ -76,7 +76,7 @@ def test_a_race_mixes_kinds_and_a_typed_answer_moves_the_cars(tmp_path):
     assert answers == [False] * kinds.count("picture")  # each picture missed, on its track
     rows = results.read("sam")
     assert {r.get("kind") for r in rows if "right" in r} >= {"spell", "picture"}
-    # what was typed isn't on disk (not kept yet)
+    # what was typed isn't in the store files (the ledger keeps it)
     files = [p for p in tmp_path.rglob("*") if p.is_file()]
     assert not any(b"zqx" in p.read_bytes() for p in files)
 

@@ -918,7 +918,7 @@ def games_tab(
         fresh: bool = False,
     ) -> list[Any]:
         """Every output, in order; ``last`` is the answer just given, for the waiting card, and
-        ``typed`` what was just typed, to mark a missed word (never kept); ``fresh`` empties
+        ``typed`` what was just typed, to mark a missed word (kept in the ledger); ``fresh`` empties
         the paragraph field (a new race), which otherwise keeps its text for a revision."""
         writes = race is not None and race.paragraph is not None  # a writing race (v4.14)
         writing = writes and not race.done  # its field and buttons, until the finish
@@ -1108,7 +1108,7 @@ def games_tab(
 
     def on_typed(text: str, ref: tuple[str, int], request: gr.Request) -> list[Any]:
         try:  # anything odd: the race as it stands, never a stuck screen
-            # checked by code on the server; the text is shown on screen once and never kept
+            # checked by code on the server; the text is shown once and kept in the ledger
             viewer = viewer_of(request)
             if desk is None or viewer is None:
                 return screen(viewer, None, "")

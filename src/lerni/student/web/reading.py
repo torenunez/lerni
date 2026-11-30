@@ -2,7 +2,7 @@
 reading level, how each kind of question went, how often open answers used describing words,
 and, from v4.14, the paragraphs' checklists.
 
-Numbers only: what a student said or typed is never shown or kept (not yet).
+Numbers only: what a student said or typed is never shown here (the ledger keeps it).
 """
 
 from __future__ import annotations
