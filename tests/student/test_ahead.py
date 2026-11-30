@@ -1,5 +1,5 @@
 """v4.6.1: questions written ahead survive a restart, and go once their day ends.
-v4.17.2: race questions reach the conversation log, raced or not."""
+v4.17.2: every race question reaches the conversation log when written, and again when raced."""
 
 import json
 from datetime import date
@@ -49,13 +49,11 @@ def test_a_raced_question_is_logged_with_the_pick(tmp_path):
     assert line["tags"]["race"]["q"] == question_hash(q.question)  # joins the results line
 
 
-def test_the_purge_logs_unraced_questions_before_deleting_them(tmp_path):
-    # the guarantee (v4.17.2): an unraced question is studied later, never just lost
-    AheadStore(tmp_path).save("sam", date(2026, 1, 1), [{"question": "Old?"}], [])
-    log = ConversationLog(tmp_path)
-    desk = RaceDesk(FakeQuizzer(), MapStore(tmp_path), PointsStore(tmp_path), log=log)
-    desk.ahead = AheadStore(tmp_path)  # attached after start-up, as at midnight
-    desk.purge_ahead(TODAY)
-    assert not (tmp_path / "ahead" / "sam.json").exists()
-    line = log.read("sam")[-1]
-    assert line["question"] == "Old?" and line["tags"]["race"]["unraced"] == "2026-01-01"
+def test_every_written_question_is_logged_raced_or_not(tmp_path):
+    # the funnel's start (v4.17.2): kept even if it never races
+    maps, log = MapStore(tmp_path), ConversationLog(tmp_path)
+    maps.change("sam", lambda m: add_goal(m, "Fractions"))
+    desk = RaceDesk(FakeQuizzer(), maps, PointsStore(tmp_path), log=log)
+    desk.prefill("sam", supervised=True).wait(5)  # written ahead, not raced
+    written = [r["tags"]["race"] for r in log.read("sam") if "written" in r["tags"]["race"]]
+    assert written and all(w["checked"] and "key" in w and w["choices"] for w in written)

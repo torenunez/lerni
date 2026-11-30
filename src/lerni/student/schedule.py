@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-PURGE_HOUR = 0  # yesterday's held items deleted as their day ends (rule 6); no internet needed
+PURGE_HOUR = 0  # yesterday's held items deleted (logged when written); no internet needed
 WRITE_HOUR = 9  # the night job's writing: bridges, the morning plan, the day's questions
 # 09:00, not 02:00: the home internet is out from about midnight to 9 (v4.17.1)
 NIGHT_TRIES = 7  # 09:00, then every half hour until 12:00 while something failed

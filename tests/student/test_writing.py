@@ -83,7 +83,7 @@ def test_a_writing_race_follows_reading_grades_twice_and_keeps_only_numbers(tmp_
     assert "because" in spelling.summary("sam")["practice"]
     # code checks capitals and periods
     assert capitals_ok(BETTER) and not capitals_ok(DRAFT)
-    # rule 6: the paragraph only in the conversation log, never on disk elsewhere
+    # the paragraph in the conversation log, not in the writing file
     assert [r["tags"]["writing"] for r in log.rows] == ["draft", "revision"]
     files = [f for f in tmp_path.rglob("*") if f.is_file()]
     assert not any(b"zqx" in f.read_bytes() for f in files)

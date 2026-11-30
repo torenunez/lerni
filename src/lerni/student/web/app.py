@@ -303,7 +303,7 @@ def write_ahead(
     except Exception as exc:  # noqa: BLE001 - a broken file never stops the server
         print(f"Writing races ahead skipped ({type(exc).__name__}).", flush=True)
         return False
-    races.purge_ahead(date.today())  # yesterday's questions on disk go (rule 6)
+    races.purge_ahead(date.today())  # yesterday's held questions go (logged when written)
     done = True  # every plan ran and every student has enough held
     for username in players:
         if morning is not None:  # first, so the races written next can use its steps
@@ -481,7 +481,6 @@ def build_app(
             )  # the bridges' shortlist by meaning (v4.16)
         return suggestions.ran_today(username, today)  # False: failed, tried again later
 
-    log.purge()  # at startup; then once a day as exchanges are logged
     # production only (a labelled server is development): a restart loses held questions
     if races is not None and not label:
 
@@ -490,7 +489,7 @@ def build_app(
                 time.sleep(seconds_until(WRITE_HOUR, datetime.now()))
                 night_tries(races, students, morning)
 
-        def midnights() -> None:  # yesterday's held items go as their day ends (rule 6)
+        def midnights() -> None:  # yesterday's held items go as their day ends
             while True:
                 time.sleep(seconds_until(PURGE_HOUR, datetime.now()))
                 races.purge_ahead(date.today())  # never raises

@@ -3,7 +3,7 @@ and graded by code (spec 11).
 
 One source for the picture kind, with a track for each: a race's picture slot goes to the
 track that needs it most. One JSON file per player in ``<data root>/pictures/``: each track's
-level and last few answers as right or wrong, numbers only (rule 6). A v4.11 ``blocks/`` file
+level and last few answers as right or wrong, numbers only. A v4.11 ``blocks/`` file
 is read as the blocks track until the first answer here. Standard library only.
 """
 

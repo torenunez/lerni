@@ -1554,8 +1554,7 @@ class RaceDesk:
                                                                              START_LEVEL))
                                for q in qs] for qs in (new, new_spare))
             agreed = {id(q) for q in self._verify(new + new_spare)}  # one blind check per try
-            self._log_unused(username, [asdict(q) for q in new + new_spare if id(q) not in agreed],
-                             {"doubted": today.isoformat()})  # never raced: kept to study
+            self._log_written(username, new + new_spare, agreed, today)  # every candidate
             kept += [q for q in new if id(q) in agreed]
             spare += [q for q in new_spare if id(q) in agreed]
             written = raw.get("questions") if isinstance(raw, dict) else None
@@ -1575,7 +1574,6 @@ class RaceDesk:
     def _load_ahead(self, today: date) -> None:
         # at start-up: earlier days' files go, and today's are held again as if just written
         try:
-            self._log_unraced(today)  # logged before their files go
             self.ahead.purge(today)
             for username, (qs, bs) in self.ahead.load(today).items():
                 kept = [q for q in (_rebuild(Question, d) for d in qs) if q is not None]
@@ -1596,35 +1594,24 @@ class RaceDesk:
         except Exception as exc:  # noqa: BLE001 - a full disk: memory still holds them
             print(f"Questions ahead not saved ({type(exc).__name__}).", flush=True)
 
-    def _log_unraced(self, today: date) -> None:
-        # the guarantee: an unraced question reaches the log before its file is deleted
-        try:  # a broken folder never stops the purge after it
-            earlier = self.ahead.earlier(today) if self.ahead is not None else {}
-        except Exception:  # noqa: BLE001
-            return
-        for username, (day, qs, bs) in earlier.items():
-            self._log_unused(username, qs, {"unraced": day})  # may still race from memory
-            self._log_unused(username, bs, {"unraced": day, "bonus": True})
-
-    def _log_unused(self, username: str, items: list[dict[str, Any]],
-                    why: dict[str, Any]) -> None:
-        # questions that never raced, with why, so the whole funnel can be studied (v4.17.2)
+    def _log_written(self, username: str, questions: list[Question], agreed: set[int],
+                     today: date) -> None:
+        # the funnel's start: every question written, checked or doubted, raced or not
         if self.log is None:
             return
-        for d in items:
-            text = str(d.get("question", ""))
-            # choices, labels, and the right index as "key", like a raced line
-            rest = {("key" if k == "answer" else k): v for k, v in d.items() if k != "question"}
-            try:  # best effort: the purge and the race never wait on the log
-                self.log.write(username, {"question": text, "answer": "", "tags": {
-                    "race": {**why, "q": question_hash(text), **rest}}})  # q joins results
-            except Exception:  # noqa: BLE001 - a full disk: nothing else stops
+        for q in questions:
+            fields = {("key" if k == "answer" else k): v for k, v in asdict(q).items()
+                      if k != "question"}  # choices, why, labels; the right index as "key"
+            try:  # best effort: a write never waits on the log
+                self.log.write(username, {"question": q.question, "answer": "", "tags": {
+                    "race": {"written": today.isoformat(), "checked": id(q) in agreed,  # or skipped
+                             "q": question_hash(q.question), **fields}}})  # q joins results
+            except Exception:  # noqa: BLE001 - a full disk: the race still gets its questions
                 pass
 
     def purge_ahead(self, today: date) -> None:
-        """Log, then delete, earlier days' questions on disk (each midnight); never raises."""
+        """Delete earlier days' questions on disk (each midnight); never raises."""
         try:
-            self._log_unraced(today)  # logged before their files go
             if self.ahead is not None:
                 self.ahead.purge(today)
             if self.reading is not None:  # passages written ahead go when their day ends too

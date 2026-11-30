@@ -1,4 +1,4 @@
-"""`lerni logs`: the admin reads recent conversations (a year is kept), to check the maps."""
+"""`lerni logs`: the admin reads recent conversations (everything is kept), to check the maps."""
 
 import json
 
@@ -13,7 +13,7 @@ console = Console()
 
 def logs_cmd(
     username: str = typer.Argument(None, help="Only this student (default: everyone)."),
-    days: int = typer.Option(7, "--days", min=1, help="How many days back (a year is kept)."),
+    days: int = typer.Option(7, "--days", min=1, help="How many days back (everything is kept)."),
 ) -> None:
     """Show each kept exchange: when, who, the question, the answer, and what the tagger did."""
     try:

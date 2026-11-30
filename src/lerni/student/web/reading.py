@@ -2,7 +2,7 @@
 reading level, how each kind of question went, how often open answers used describing words,
 and, from v4.14, the paragraphs' checklists.
 
-Numbers only: what a student said or typed is never shown or kept (rule 6).
+Numbers only: what a student said or typed is never shown or kept (not yet).
 """
 
 from __future__ import annotations

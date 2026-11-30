@@ -14,9 +14,9 @@ When something changes, update this section and add a log entry below.
 
 ## Log
 
-### 2026-11-30 (race questions in the logs, v4.17.2)
+### 2026-11-30 (keep everything, v4.17.2)
 
-- v4.17.2: every race question now reaches the conversation logs: raced (its choices, the pick, right or wrong, why), doubted by the blind check, or never raced (logged at midnight or start-up, just before its day's file is deleted). Until now only a hash and labels were kept, so repetition, weak wrong choices, and the question writer's funnel couldn't be studied. Text stays only in the logs (rule 6); `q` joins each line to the results.
+- v4.17.2: keep everything (the admin's decision: Lerni is in learning and optimization mode, and only the family uses it on the home server). Rule 6 is rewritten: no retention limits; the only limits are the public repo and outside services. Conversation logs, Claude usage counts, and points awards are no longer deleted. Every race question and reading passage (with its writing prompts) is logged when written, checked or doubted, raced or not, and every race answer with the pick; until now only a hash and labels were kept. `q` joins each line to the results. Next, v4.17.3 turns this into a question ledger built for analysis.
 
 ### 2026-11-20 (the night job after the outage, v4.17.1)
 

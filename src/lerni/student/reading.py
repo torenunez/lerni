@@ -9,7 +9,7 @@ and one more open answer, said aloud or typed and graded by Claude.
 On disk under ``<data root>/reading/``: the educator's sources (``sources.json``), each
 student's level, kind turn, and the titles read (``<user>.json``, labels and numbers), and one
 passage written ahead (``ahead/<user>.json``, deleted when its day ends). Never what a student
-said or typed (rule 6). Standard library only.
+said or typed (not yet kept). Standard library only.
 """
 
 from __future__ import annotations
@@ -399,7 +399,7 @@ class ReadingStore:
             )  # lists from JSON, as tuples
         except TypeError:
             p = None  # a field missing: written by an older version, or hand-edited
-        if p is None or p.day != today.isoformat():  # rule 6: gone when its day ends
+        if p is None or p.day != today.isoformat():  # only for its day
             self.drop(username)
             return None
         return p
@@ -697,7 +697,7 @@ class ReadingDesk:
         with self._lock:
             p = self.store.held(username, today)
             if p is not None:
-                self.store.drop(username)  # raced: rule 6, it goes now
+                self.store.drop(username)  # raced: logged when written, so it goes now
         return p
 
     def slots(self, passage: Passage) -> tuple[list[Question], dict[int, Typed]]:
@@ -743,6 +743,7 @@ class ReadingDesk:
             p = self.write(username, supervised, today)
             if p is not None:
                 self.store.hold(username, p)
+                self._log_written(username, p, today)
         except Exception as exc:  # noqa: BLE001 - a reading race waits for the next try
             print(f"Reading passage not written ({type(exc).__name__}).", flush=True)
             p = None
@@ -892,6 +893,16 @@ class ReadingDesk:
             except (OSError, ValueError, TypeError):
                 pass
         return Checked(bool(got["right"]), item.answer, line)
+
+    def _log_written(self, username: str, p: Passage, today: date) -> None:
+        # every passage written, raced or not: its text, questions, and writing prompts
+        if self.log is None:
+            return
+        try:  # best effort: the race never waits on the log
+            self.log.write(username, {"question": p.title, "answer": "", "tags": {
+                "passage": {"written": today.isoformat(), **asdict(p)}}})
+        except Exception:  # noqa: BLE001 - the passage is held either way
+            pass
 
     def _keep(self, username: str, question: str, text: str, tag: str) -> None:
         # a worrying or unchecked answer: the admin reads it in the logs, as for the bonus

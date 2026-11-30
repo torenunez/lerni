@@ -7,7 +7,7 @@ race's small model) checks the rest. Each item marked ✓ moves the car like a r
 
 On disk under ``<data root>/writing/<user>.json``: today's prompts (Claude's words, deleted when
 their day ends), the next kind's turn, and each paragraph's checklist as ✓ or not (numbers).
-The paragraph itself goes only to the conversation log (rule 6). Standard library only.
+The paragraph and the day's prompts go to the conversation log. Standard library only.
 """
 
 from __future__ import annotations
@@ -166,10 +166,10 @@ class WritingStore:
             write_json_atomic(self._path(username), {"schema": 1, **data})  # never half-written
 
     def purge(self, today: date) -> None:
-        """Drop every earlier day's prompts (each morning): rule 6."""
+        """Drop every earlier day's prompts (each midnight; logged when written)."""
         for path in self.root.glob("*.json") if self.root.is_dir() else []:
             data = read_json(path) or {}
-            # rule 6: Claude's prompts go with their day; the counts stay
+            # a day's prompts are only for that day; the counts stay
             if data.get("prompts") and data.get("day") != today.isoformat():
                 write_json_atomic(path, {**data, "prompts": {}})
 
@@ -246,7 +246,7 @@ class WritingDesk:
         except OSError:
             pass  # a full disk: the race goes on
         with self._lock:
-            self._passages.pop(username, None)  # rule 6: the passage goes with its race
+            self._passages.pop(username, None)  # the passage is only for its race
 
     def grade(
         self, username: str, task: Task, text: str, today: date, before: Graded | None = None
@@ -339,7 +339,7 @@ class WritingDesk:
             pass
 
     def _keep(self, username: str, prompt: str, text: str, tag: str) -> None:
-        # rule 6: the paragraph is kept only in the conversation log, as Chat's words are
+        # the paragraph is kept in the conversation log, as Chat's words are
         if self.log is None:
             return
         try:

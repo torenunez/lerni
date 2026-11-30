@@ -2,7 +2,7 @@
 card (v4.10; the student's own section moved into races in v4.11).
 
 Handlers re-read the viewer on every request. A typed answer is shown only on screen and
-never kept (rule 6).
+not yet kept.
 """
 
 from __future__ import annotations
