@@ -229,6 +229,13 @@ body[data-lerni-hold] #lerni-next { opacity: 0.5; pointer-events: none; }  /* wh
 .lerni-usd { font-size: 20px; font-weight: 700; }
 .lerni-like, .lerni-card details { font-size: 14px; }
 .lerni-buy { min-height: 48px !important; font-size: 16px !important; }
+/* v4.19: My cars as parking bays: dashed lines, and a car still to win as a grey outline */
+.lerni-bays .lerni-tile { border: none; border-left: 2px dashed var(--border-color-primary);
+  border-radius: 0; }
+.lerni-outline img, .lerni-outline svg { filter: grayscale(1); opacity: 0.25; }
+.lerni-outline b { color: var(--body-text-color-subdued); font-weight: 400; }
+.lerni-spec { display: flex; justify-content: space-between; gap: 6px; }
+.lerni-spec span:last-child { white-space: nowrap; }  /* "205 mph 🏆" stays on one line */
 /* v4.17: a covered car is its dark shape (light in dark mode), with its day on the next one */
 .lerni-covered img { filter: brightness(0); opacity: 0.75; }
 .dark .lerni-covered img { filter: brightness(0) invert(1); opacity: 0.6; }

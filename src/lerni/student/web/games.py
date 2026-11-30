@@ -11,7 +11,7 @@ import base64
 import html
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Sequence
 from datetime import date
 from typing import Any
 
@@ -331,8 +331,44 @@ def _zap(c: Car) -> str:
     return f'<span class="lerni-zap" aria-label="speed {bolts(c)} of 5">{"⚡" * bolts(c)}</span>'
 
 
-def card_html(c: Car, owned: bool = False, locked: bool = False) -> str:
-    """One tile: the picture, the name, ⚡, the price while it's for sale, and Car facts.
+# the spec card's stats (v4.19): field, label, how it shows, and which way wins a 🏆
+SPECS: tuple[tuple[str, str, Callable[[Any], str], Callable[..., Any] | None], ...] = (
+    ("top_speed_mph", "Top speed", lambda v: f"{v:,} mph", max),
+    ("zero_to_60", "0–60", lambda v: f"{v:g} s", min),  # mph; fewer seconds is quicker
+    ("power_hp", "Horsepower", lambda v: f"{v:,} hp", max),
+    ("weight_lb", "Weight", lambda v: f"{v:,} lb", min),  # lighter is better on a track
+    ("year", "Year", str, None),
+    ("country", "Country", str, None),
+    ("usd", "Price", lambda v: f"${v:,}", None),  # a 🏆 for cost would reward cost
+)
+
+
+def trophies(cars: Sequence[Car]) -> dict[str, set[str]]:
+    """Each car's 🏆 stats among these (the player's own cars): the best value, ties shared."""
+    # worked out on every draw, never saved: a new car moves the 🏆 at once
+    wins: dict[str, set[str]] = {}
+    if sum(bool(c.usd) for c in cars) < 2:
+        return wins  # one real car can't be the best of anything; cartoons have no stats
+    for key, _, _, best in SPECS:
+        known = [c for c in cars if best is not None and getattr(c, key)]  # 0: unknown
+        if not known:
+            continue  # nobody's value is known: no 🏆
+        top = best(getattr(c, key) for c in known)
+        for c in known:
+            if getattr(c, key) == top:
+                wins.setdefault(c.id, set()).add(key)
+    return wins
+
+
+def outline_html(c: Car) -> str:
+    """An empty bay in My cars: a car not owned yet, as a grey shape with its name."""
+    return f'<div class="lerni-card lerni-outline">{_picture(c)}<b>{html.escape(c.name)}</b></div>'
+
+
+def card_html(c: Car, owned: bool = False, locked: bool = False,
+              wins: Collection[str] = ()) -> str:
+    """One tile: the picture, the name, ⚡, the price while it's for sale, and its Spec card,
+    with a 🏆 on each stat in ``wins``.
 
     A car they can't afford yet (``locked``) shows only its picture, name, and price.
     """
@@ -342,19 +378,18 @@ def card_html(c: Car, owned: bool = False, locked: bool = False) -> str:
             f'<span class="lerni-usd">${c.usd:,}</span>'
             f'<span class="lerni-like">{family_cars(c.usd)}</span>'
         )
-    hp = f"{c.power_hp:,} hp" if c.power_hp else ""
-    secs = f"{c.zero_to_60:g} seconds" if c.zero_to_60 else ""
-    facts = [
-        f"{k}: {v}"
-        for k, v in (("Engine", c.engine), ("Power", hp), ("Drive", c.drive), ("0–60 mph", secs))
-        if v
-    ]
+    specs = "".join(  # the same stats on every real car; a cartoon car has none
+        f'<div class="lerni-spec"><span>{label}</span>'
+        f'<span>{html.escape(show(v))}{" 🏆" if key in wins else ""}</span></div>'
+        for key, label, show, _ in SPECS if (v := getattr(c, key))
+    )
+    facts = [f"{k}: {v}" for k, v in (("Engine", c.engine), ("Drive", c.drive)) if v]
     facts += [c.note] if c.note else []
     if c.usd:
         facts.append(f"${c.usd:,} ÷ $2,500 a star ≈ {c.price:,} ⭐")
     facts.append("More ⚡ moves your car farther with each right answer.")
     details = (
-        "<details><summary>Car facts</summary>"
+        "<details><summary>Spec card</summary>" + specs
         + "".join(f"<div>{html.escape(f)}</div>" for f in facts)
         + "</details>"
     )
@@ -697,10 +732,11 @@ def games_tab(
         finish's topic buttons, which open Chat (main.py wires them, since it owns the tabs).
     """
 
-    def tile(c: Car) -> tuple[gr.Column, gr.Button]:
+    def tile(c: Car) -> tuple[gr.Column, gr.HTML, gr.Button]:
+        # a parking bay: their car with its 🏆s, or its outline until it's theirs (v4.19)
         with gr.Column(elem_classes="lerni-tile", min_width=0, visible=False) as col:
-            gr.HTML(card_html(c, owned=True), padding=False)
-            return col, gr.Button(elem_classes="lerni-buy")
+            card = gr.HTML(card_html(c, owned=True), padding=False)
+            return col, card, gr.Button(elem_classes="lerni-buy")
 
     def shop_tile(c: Car) -> tuple[gr.Column, gr.HTML, gr.HTML, gr.Button]:
         with gr.Column(elem_classes="lerni-tile", min_width=0, visible=False) as col:
@@ -811,7 +847,7 @@ def games_tab(
         # tiles are built once at startup, one per car in each list; each player sees theirs
         with gr.Column() as garage_box:  # out of sight while racing, so the race has the screen
             mine_title = gr.Markdown("### 🅿️ My cars")
-            with gr.Row(elem_classes="lerni-tiles"):
+            with gr.Row(elem_classes=["lerni-tiles", "lerni-bays"]):
                 mine = {c.id: tile(c) for c in garage.cars}
             gr.Markdown("### 🛒 Showroom")
             with gr.Row(elem_classes="lerni-tiles"):
@@ -834,7 +870,7 @@ def games_tab(
         next_btn,
         shown,
         mine_title,
-        *(x for pair in mine.values() for x in pair),
+        *(x for parts in mine.values() for x in parts),
         *(x for parts in shop.values() for x in parts),
         coming_title,
         *(x for parts in coming.values() for x in parts),
@@ -858,14 +894,18 @@ def games_tab(
         cars: the next delivery's day on the car it would bring, and a ❤️ on each."""
         sold = garage.sold(p.cars, p.arrived) if p else []
         owned = [c for c in garage.cars if p and c.id in p.cars]
-        ups: list[Any] = [f"### 🅿️ My cars ({len(owned)})"]
-        for c in garage.cars:  # My cars
-            if c not in owned:
-                ups += [gr.update(visible=False), gr.update()]
-            elif c.id == p.car:
-                ups += [gr.update(visible=True), gr.update(value="Driving", interactive=False)]
+        wins = trophies(owned)  # the best of their own cars, worked out now
+        ups: list[Any] = [f"### 🅿️ My cars · {len(owned)} of {len(sold)}"]
+        for c in garage.cars:  # My cars: a bay for each car here, theirs or still to win
+            if c in owned:
+                driving = c.id == p.car
+                ups += [gr.update(visible=True), card_html(c, owned=True, wins=wins.get(c.id, ())),
+                        gr.update(value="Driving" if driving else "Drive",
+                                  interactive=not driving, visible=True)]
+            elif c in sold:  # still to win: its outline holds the bay
+                ups += [gr.update(visible=True), outline_html(c), gr.update(visible=False)]
             else:
-                ups += [gr.update(visible=True), gr.update(value="Drive", interactive=True)]
+                ups += [gr.update(visible=False), gr.update(), gr.update()]
         for c in garage.cars:  # Showroom: tile, full card, locked card, button
             if p is None or c not in sold or c in owned:
                 ups += [gr.update(visible=False), gr.update(), gr.update(), gr.update()]
