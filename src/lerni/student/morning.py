@@ -98,6 +98,8 @@ JSON asked for.
 - "connections": up to {MAX_CONNECTIONS}. Each pairs one of their interests with one of their \
 goals, by the names listed, and a "hook": one short line (under {MAX_LABEL} characters) naming \
 what links them, a teaching angle and not a question ("a train's seats shared out equally"). \
+The hook uses the interest as what it is for this student (a car named Bolide is a car, never \
+a meteor), and names an idea the interest really shows or depends on. \
 Never a pair listed as bridged already, waiting, in use, or dismissed. When "Pairs to choose \
 from" are listed, choose only from them, by their exact names. Prefer interests a goal has \
 never been reached through, and spread them over the goals.

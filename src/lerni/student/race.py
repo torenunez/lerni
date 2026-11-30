@@ -55,13 +55,15 @@ from lerni.student.voice import SpeechUnavailable, for_speaking
 QUESTIONS_PER_RACE = 5
 SET_SIZE = 10  # questions a set holds: two races' worth
 WRITE_SIZE = 15  # questions Claude writes for a set; the 10 most different race (v3.42)
+BRIDGE = "the idea behind it"  # the science that makes an interest work, through a goal (v4.19.1)
 FORMATS = ("how it works", "compare two things", "what happens if", "odd one out",
            "what comes next", "closest guess", "spot the rival's mistake",
-           "a number from their interest")  # dealt to question slots (v3.42)
+           "a number from their interest", BRIDGE)  # dealt to question slots (v3.42)
+# every format is in each set's first deck, so a set of 15 always plans a bridge question
 TWISTS = ("a record (biggest, fastest, oldest)", "at home or school", "a mystery to solve",
           "")  # rolled per slot; "" is none; no history: it came out as trivia (v4.5)
 QUANTITY = ("compare two things", "closest guess", "a number from their interest")  # 1 a goal
-CAR_FACTS = ("0-60 time", "horsepower", "price")  # one a set may compare, in turn (v4.2)
+CAR_FACTS = ("0-60 time", "horsepower", "price", "top speed", "weight")  # one a set, in turn
 STEP_RIGHT, STEP_WRONG = 2.2, 0.7  # how far the student moves
 BOT_RIVALS = (("Zippy", "formula"), ("Bolt", "muscle"))  # (name, car) when the garage has none
 SLOW = 0.4  # each rival moves this much less on a turn the student gets right
@@ -175,11 +177,17 @@ no label in front ("Mystery:").
 - When their cars are listed and a goal works with numbers or how things move, at most 1 \
 question in the whole set compares two of their cars, by the one number named for this set, \
 to practice it (speeding up, power, ratios, big numbers). With no goals, compare how \
-they work, not their numbers. Use only the listed facts and never add another fact about a \
-car (no cylinders, weights, or top speeds); engine and drive are names to mention, not \
-numbers to use. Put any arithmetic in "math".
+they work, not their numbers. Use only the listed numbers and never add another number about \
+a car; a number in a listed engine's name counts as listed (a V8's 8 cylinders). You may \
+explain what a listed engine word means (turbo, V8, electric motor, hybrid) in general \
+terms true of every engine like it. Put any arithmetic in "math".
+- "{BRIDGE}" asks how something in the slot's interest works (an engine's cylinders, a \
+turbo, an electric motor, tyres gripping, air pushing back; how a shark finds its prey), and \
+the goal's skill works it out ("A V8 has 8 cylinders. How many in 3 V8 engines?"). The idea \
+is about the interest, never the goal's own idea (not "why is 5 × 7 equal groups").
 - When nearby ideas are listed, up to {PROBES_PER_SET} of the questions may try an idea one \
-step beyond them that isn't on their map (earthquakes next to volcanoes): "probe" names it \
+step beyond them that isn't on their map, best the science that makes one of their interests \
+work (horsepower next to fast cars, earthquakes next to volcanoes): "probe" names it \
 (a plain topic name, 1 to 3 words), "goal" is empty, and it's pitched simply (one step, wrong \
 choices clearly off). Never a recently probed topic.
 - Also write up to {BONUS_PER_SET} "bonus" questions to answer in their own words: "Explain \
@@ -225,7 +233,11 @@ class Question:
 def _facts(c: Car) -> str:
     # one car's exact facts, as the Showroom card shows them; a missing one is left out
     parts = [f"0–60 mph in {c.zero_to_60:g} s"] + ([f"{c.power_hp} hp"] if c.power_hp else [])
+    parts += [f"top speed {c.top_speed_mph} mph"] if c.top_speed_mph else []  # v4.19's specs
+    parts += [f"{c.weight_lb:,} lb"] if c.weight_lb else []
     parts += [_plain(x) for x in (c.engine, c.drive) if _plain(x)] + [f"${c.usd:,}"]
+    parts += [f"from {c.year}"] if c.year else []
+    parts += [f"made in {_plain(c.country)}"] if _plain(c.country) else []
     return f"{_plain(c.name)}: {', '.join(parts)}"
 
 
@@ -430,13 +442,15 @@ def deal(m: InterestMap, goals: Sequence[str], used: Mapping[str, int], rng: ran
 def pick_varied(questions: list[Question], k: int = SET_SIZE, meaning: Meaning | None = None,
                 history: Mapping[str, Sequence[str]] | None = None,
                 due: Sequence[str] = ()) -> list[Question]:
-    """The ``k`` most different: due ideas and probes first, then each goal's most novel one in
-    turn, then each next one the least like its goal's ideas lately and those picked (by
-    meaning), a format not used yet breaking ties."""
+    """The ``k`` most different: due ideas, probes, and bridges first, then each goal's most
+    novel one in turn, then each next one the least like its goal's ideas lately and those
+    picked (by meaning), a format not used yet breaking ties."""
     k = max(k, 0)
     if len(questions) <= k:
         return questions
-    chosen = [q for q in questions if q.probe or any(_same_idea(q.concept, d) for d in due)][:k]
+    bridges = [q for q in questions if q.format == BRIDGE and not q.probe][:2]  # v4.19.1
+    chosen = [q for q in questions if q.probe or any(q is b for b in bridges)
+              or any(_same_idea(q.concept, d) for d in due)][:k]
     rest = [q for q in questions if all(q is not c for c in chosen)]
 
     def score(q: Question) -> tuple[float, bool]:
@@ -1264,6 +1278,9 @@ def line_up(held: list[Question], rng: random.Random) -> tuple[list[Question], l
     plain = [q for q in held if not q.probe]
     count = QUESTIONS_PER_RACE - (probe is not None)
     questions = plain[:count]
+    later = [q for q in plain[count:] if q.format == BRIDGE]
+    if count and later and all(q.format != BRIDGE for q in questions):  # one bridge a race
+        questions[-1] = later[0]  # the swapped-out question waits for the next race
     if probe is not None:
         questions.insert(rng.choice(PROBE_AT), probe)
     chosen = {id(q) for q in questions}
@@ -1508,7 +1525,9 @@ class RaceDesk:
         cars = self.garage.in_reach(p.cars, p.balance, p.arrived) if self.garage else []
         have = [f for f, n in zip(CAR_FACTS, (sum(c.zero_to_60 > 0 for c in cars),
                                                sum(bool(c.power_hp) for c in cars),
-                                               sum(c.usd > 0 for c in cars)), strict=True)
+                                               sum(c.usd > 0 for c in cars),
+                                               sum(bool(c.top_speed_mph) for c in cars),
+                                               sum(bool(c.weight_lb) for c in cars)), strict=True)
                 if n >= 2]  # a number at least 2 cars in reach list (v4.2 review)
         with self._lock:  # one car number a set, never the last set's (v4.2)
             last = self._car_fact.get(username, "")

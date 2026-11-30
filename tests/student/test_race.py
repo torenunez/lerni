@@ -1255,3 +1255,22 @@ def test_one_miss_moves_a_goal_back_one_box_not_to_daily(tmp_path):
     later = TODAY + timedelta(days=90)
     concepts.raced("sam", {"g1": (1, 2)}, later)  # one miss of two
     assert concepts.schedule("sam")["g1"] == (later + timedelta(days=7), 2)
+
+
+def test_every_set_plans_a_bridge_each_race_gets_one_and_the_writer_sees_every_car_fact():
+    # v4.19.1: the idea behind an interest, guaranteed in code, not left to the prompt
+    import random
+
+    from lerni.student.garage import Car
+    from lerni.student.race import BRIDGE, WRITE_SIZE, Question, _facts, line_up, roll
+
+    assert all(any(s.fmt == BRIDGE for s in roll(random.Random(i), WRITE_SIZE))
+               for i in range(20))
+    plain = [Question("Fractions", f"Q{i}?", ("1", "2", "3"), 0, "why") for i in range(6)]
+    bridge = Question("Speed", "Why does a turbo help?", ("air", "paint", "seats"), 0, "why",
+                      format=BRIDGE)
+    first, rest = line_up([*plain, bridge], random.Random(1))
+    assert bridge in first and len(first) == 5 and plain[4] in rest  # swapped out, not lost
+    car = Car("f", "Ferrari 296 GTB", 140, "#000", "", 338250, 2.4, "twin-turbo V6", 819,
+              top_speed_mph=205, weight_lb=3400, year=2022, country="Italy")
+    assert all(x in _facts(car) for x in ("top speed 205 mph", "3,400 lb", "2022", "Italy"))

@@ -4,6 +4,7 @@
     .venv/bin/python scripts/eval_race.py quality   # only question quality (v4.5): 1 call
     .venv/bin/python scripts/eval_race.py words     # only words-alone questions (v4.6.2): 1 call
     .venv/bin/python scripts/eval_race.py levels    # one goal at levels 1, 5, 6 (v4.6.4): 3 calls
+    .venv/bin/python scripts/eval_race.py bridges   # the idea behind an interest (v4.19.1): 1 call
 
 Uses the admin's Claude account. Add one case for each problem seen.
 """
@@ -20,6 +21,7 @@ from lerni.student.concepts import normalize
 from lerni.student.garage import Car
 from lerni.student.interests import InterestMap, add_goal, add_interest, remove
 from lerni.student.race import (
+    BRIDGE,
     CHECK_SCHEMA,
     CHECK_SYSTEM,
     QUIZ_SYSTEM,
@@ -92,6 +94,38 @@ def quality() -> list:
     ]
 
 
+def bridges() -> list:
+    """Bridge questions (v4.19.1): the idea behind an interest, through a goal, with only the
+    listed car numbers."""
+    m = InterestMap()
+    for g in ("Acceleration", "Multiplication"):
+        add_goal(m, g)
+    add_interest(m, "race cars").days = [date.today().isoformat()]
+    near = [Car("nv", "Rimac Nevera", 880, "#000", "", 2_200_000, 1.74, "Four electric motors",
+                1914, "All-wheel drive", top_speed_mph=256, weight_lb=5100, year=2022,
+                country="Croatia"),
+            Car("m4", "BMW M4", 40, "#000", "", 91_700, 3.4, "3.0L twin-turbo inline-six", 523,
+                "All-wheel drive", top_speed_mph=155, weight_lb=3910, year=2021,
+                country="Germany")]
+    facts = {1.74, 3.4, 1914, 523, 256, 155, 5100, 3910, 2022, 2021, 2_200_000, 91_700, 3.0,
+             60, 0, 4}  # every number the cars list
+    slots = deal(m, ["Acceleration", "Multiplication"], {}, random.Random(11))
+    raw = ClaudeCodeQuizzer().write(QUIZ_SYSTEM, quiz_input(
+        m, date.today(), True, cars=near, plan=slots, car_fact="top speed"))
+    kept = check_questions(raw, m)
+    for q in kept:
+        print(f"[{q.goal} · {q.format}] {q.question} → {q.choices} ✓{q.choices[q.answer]}")
+    about = [q for q in kept if any(w in q.question for w in ("Nevera", "Rimac", "M4", "BMW"))]
+    quoted = [float(n.replace(",", "")) for q in about
+              for n in re.findall(r"\d[\d,]*\.?\d*", q.question)]
+    return [
+        ("a dealt set brings a bridge question that passes the checks",
+         any(q.format == BRIDGE for q in kept)),
+        ("every big or decimal car number quoted is a listed fact",
+         all(n in facts for n in quoted if n >= 100 or n != int(n))),
+    ]
+
+
 # what only a picture or a sound shows: a note's look, a tune (v4.6.2)
 SEEN_OR_HEARD = re.compile(r"\b(looks?|hollow|filled|stem|shaded|sounds? like|hear|listen)\b")
 STAFF = re.compile(r"\b(line|lines|space|spaces|staff)\b")  # in words is fine; shown to read
@@ -142,8 +176,9 @@ def levels(one: InterestMap) -> list[tuple[str, bool]]:
 
 
 def main() -> None:
-    if sys.argv[1:] in (["quality"], ["words"], ["levels"]):  # one case alone
-        case = {"quality": quality, "words": words, "levels": lambda: levels(levels_map())}
+    if sys.argv[1:] in (["quality"], ["words"], ["levels"], ["bridges"]):  # one case alone
+        case = {"quality": quality, "words": words, "levels": lambda: levels(levels_map()),
+                "bridges": bridges}
         for name, ok in case[sys.argv[1]]():
             print("PASS" if ok else "FAIL", name)
         return
@@ -268,6 +303,7 @@ def main() -> None:
                     all("earthquake" not in t.casefold() for t in tried)))
     results += quality()
     results += words()
+    results += bridges()
     for name, ok in results:
         print("PASS" if ok else "FAIL", name)
 
