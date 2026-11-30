@@ -135,6 +135,7 @@ As a student, I want to spend my points on cars in the garage, so that I can rac
 - WHEN they pick a car they own THE SYSTEM SHALL race with it.
 - WHILE covered cars are still to come THE SYSTEM SHALL show them under the Showroom with a ❤️ each and the day the next arrives, bring one each week (the cheapest they ❤️, else the cheapest), and never sell one before it arrives (from v4.17).
 - WHEN the student opens My cars THE SYSTEM SHALL show a parking bay for every car here, their own cars with the same spec card (top speed, 0–60, horsepower, weight, year, country, price) and a 🏆 on the best in their garage for each of the first four, and the others as grey outlines, with "N of M" (from v4.19).
+- WHEN something new reaches the student THE SYSTEM SHALL show it once, as a bright card at the top of Games with Show me and Got it (read aloud for a supervised student), and mark the new spot ✨ NEW for 5 days (from v4.19.2).
 
 ## Version 4: the educator's Chat
 

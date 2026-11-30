@@ -17,6 +17,7 @@ from typing import Any
 
 import gradio as gr
 
+from lerni.student import news
 from lerni.student.garage import (
     Car,
     Garage,
@@ -50,7 +51,7 @@ from lerni.student.race import (
 from lerni.student.results import ResultsLog
 from lerni.student.signin import Role, SignIn, Viewer
 from lerni.student.students import StudentStore
-from lerni.student.voice import ClipRefused, Speech, SpeechUnavailable, heard
+from lerni.student.voice import ClipRefused, Speech, SpeechUnavailable, for_speaking, heard
 from lerni.student.web.accounts import PRIVATE, NotAllowed
 from lerni.student.web.ask import MAX_AT_ONCE, talk_preview
 from lerni.student.web.maps import map_owner
@@ -750,6 +751,12 @@ def games_tab(
             return col, gr.HTML(padding=False), gr.Button(elem_classes="lerni-buy")
 
     with gr.Tab("Games", id="games", visible=False) as tab:
+        # what's new (v4.19.2): the newest unseen line, once, until Show me or Got it
+        with gr.Column(visible=False, elem_classes="lerni-news") as news_box:
+            news_line = gr.HTML()
+            with gr.Row():
+                news_show = gr.Button("Show me", variant="primary", min_width=90)
+                news_ok = gr.Button("Got it", min_width=90)
         hero = gr.HTML(elem_id="lerni-hero")  # your car and the next goal, when not racing
         passage = gr.HTML(elem_id="lerni-passage", visible=False, padding=False)  # v4.13
         track = gr.HTML(elem_id="lerni-track", visible=False)  # once a race starts
@@ -847,7 +854,7 @@ def games_tab(
         shown = gr.State(("", 0))  # the race id and question number on screen
         # tiles are built once at startup, one per car in each list; each player sees theirs
         with gr.Column() as garage_box:  # out of sight while racing, so the race has the screen
-            mine_title = gr.Markdown("### 🅿️ My cars")
+            mine_title = gr.Markdown("### 🅿️ My cars", elem_id="lerni-place-garage")
             with gr.Row(elem_classes=["lerni-tiles", "lerni-bays"]):
                 mine = {c.id: tile(c) for c in garage.cars}
             gr.Markdown("### 🛒 Showroom")
@@ -896,7 +903,10 @@ def games_tab(
         sold = garage.sold(p.cars, p.arrived) if p else []
         owned = [c for c in garage.cars if p and c.id in p.cars]
         wins = trophies(owned)  # the best of their own cars, worked out now
-        ups: list[Any] = [f"### 🅿️ My cars · {len(owned)} of {len(sold)}"]
+        fresh = news.unseen(p.news.get("seen", "")) if p else None  # popping now, first visit too
+        new = " ✨ NEW" if p and (news.marked("garage", p.news, date.today())
+                                 or (fresh is not None and fresh.place == "garage")) else ""
+        ups: list[Any] = [f"### 🅿️ My cars · {len(owned)} of {len(sold)}{new}"]
         for c in garage.cars:  # My cars: a bay for each car here, theirs or still to win
             if c in owned:
                 driving = c.id == p.car
@@ -1245,6 +1255,43 @@ def games_tab(
         js="(v) => { if (window.lerniRace?.wants() !== false) window.lerniTalk?.say(v); }",
     )  # not after Sound off or moving on
     tab.select(on_open, None, outputs, **PRIVATE)
+
+    def on_news(request: gr.Request) -> list[Any]:
+        # the newest news they haven't dismissed: shown, its day noted, and spoken if supervised
+        viewer = viewer_of(request)
+        item = news.unseen(points.get(viewer.username).news.get("seen", "")) if viewer else None
+        if viewer is None or item is None:
+            return [gr.update(visible=False), gr.update(), gr.update()]
+        points.news_shown(viewer.username, item.version, date.today())  # the marker's first day
+        html_line = f'<div class="lerni-news-line">{html.escape(item.line)}</div>'
+        return [gr.update(visible=True), html_line]
+
+    def on_news_voice(request: gr.Request) -> Any:
+        # then, for a supervised student, the line spoken (the banner never waits for it)
+        viewer = viewer_of(request)
+        item = news.unseen(points.get(viewer.username).news.get("seen", "")) if viewer else None
+        if item is None or speech is None or viewer.role is not Role.SUPERVISED:
+            return gr.update()
+        try:
+            audio = speech.speak(for_speaking(item.line.removeprefix("🆕").strip()))
+        except SpeechUnavailable:
+            return gr.update()  # the banner shows either way
+        return json.dumps([time.monotonic(), base64.b64encode(audio).decode()]) if audio else (
+            gr.update())
+
+    def on_news_done(request: gr.Request) -> Any:
+        # Show me or Got it: this line never pops again
+        viewer = viewer_of(request)
+        item = news.unseen(points.get(viewer.username).news.get("seen", "")) if viewer else None
+        if viewer is not None and item is not None:
+            points.news_seen(viewer.username, item.version)
+        return gr.update(visible=False)
+
+    tab.select(on_news, None, [news_box, news_line], **PRIVATE).then(
+        on_news_voice, None, read_clip, **PRIVATE)
+    news_ok.click(on_news_done, None, news_box, **PRIVATE)
+    news_show.click(on_news_done, None, news_box, **PRIVATE, js="""() => {
+        document.getElementById('lerni-place-garage')?.scrollIntoView({behavior: 'smooth'}); }""")
     # Race hides while questions are written, so extra taps can't start more races
     # the note says why it waits; progress only on the hidden Race button, so no "processing"
     # over the hero, the card, and every garage car ("hidden" still shows it on HTML)
