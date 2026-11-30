@@ -3,7 +3,7 @@ grades it (spec 11).
 
 One JSON file per player in ``<data root>/spelling/``: the words (chosen by the educator or
 by Lerni), the sentences Claude wrote for them, counts, mistake labels, a level, and the last
-few answers as right or wrong; never what the student typed (rule 6). Standard library only.
+few answers as right or wrong; never what the student typed (not yet kept). Standard library only.
 """
 
 from __future__ import annotations

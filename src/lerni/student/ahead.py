@@ -56,7 +56,7 @@ class AheadStore:
         return held
 
     def purge(self, today: date) -> int:
-        """Delete every file from an earlier day (rule 6: kept until its day ends)."""
+        """Delete every file from an earlier day (each question was logged when written)."""
         gone = 0  # files deleted, for the caller
         with self._lock:
             for path in self.root.glob("*.json") if self.root.is_dir() else []:

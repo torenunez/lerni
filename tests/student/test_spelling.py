@@ -78,13 +78,13 @@ def test_words_are_graded_by_code_and_missed_words_come_back(tmp_path):
     assert SpellingStore(tmp_path).get("lee")["level"] == 2  # up a level
 
 
-@pytest.mark.ci  # rule 6, checked on each PR
+@pytest.mark.ci  # typed text not kept yet, checked on each PR
 def test_nothing_typed_is_kept_on_disk(tmp_path):
     d = desk(tmp_path)
     d.set_class_list("lee", "because", TODAY)
     ask(d, lambda w: "zqxwv-typed")
     files = [p for p in tmp_path.rglob("*") if p.is_file()]
-    assert files and not any(b"zqxwv" in p.read_bytes() for p in files)  # rule 6
+    assert files and not any(b"zqxwv" in p.read_bytes() for p in files)  # not kept yet
 
 
 def test_claudes_words_are_checked_and_removed_words_never_come_back(tmp_path):

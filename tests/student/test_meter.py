@@ -31,7 +31,7 @@ def test_a_call_leaves_one_numbers_only_line_named_by_its_feature(tmp_path):
     assert lines[0]["in"] == 900 and lines[0]["cached"] == 3000 and lines[0]["seconds"] == 2.5
     assert lines[0]["five_hour"] == [0.2, 2_000_000_000]
     files = [p for p in tmp_path.rglob("*") if p.is_file()]
-    assert not any(b"zqx" in p.read_bytes() for p in files)  # rule 6: never the text
+    assert not any(b"zqx" in p.read_bytes() for p in files)  # numbers only: never the text
 
 
 def test_each_feature_gets_the_window_movement_of_its_own_calls(tmp_path):

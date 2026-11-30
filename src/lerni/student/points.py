@@ -10,7 +10,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal, TypeVar
 
@@ -20,7 +20,6 @@ from lerni.student.students import check_username, default_data_dir
 STARTER = "starter"  # every player starts with this car
 CHAT_CAP = 30  # Chat points a day
 RACES_PER_DAY = 10
-KEEP_DAYS = 90  # awards are kept this long, only to spot repeats
 T = TypeVar("T")
 
 
@@ -47,8 +46,6 @@ class Points:
 
 
 def _record(p: Points, award_id: str, source: str, amount: int, today: date) -> None:
-    cutoff = (today - timedelta(days=KEEP_DAYS)).isoformat()
-    p.awards = [a for a in p.awards if a["day"] >= cutoff]  # old ones can't repeat anymore
     p.awards.append({"id": award_id, "source": source, "amount": amount, "day": today.isoformat()})
 
 

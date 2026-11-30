@@ -3,7 +3,7 @@
 The calling code names its use with ``using("race-write")``; the adapter reads it with
 ``current_use`` when a call ends and adds one line to ``usage/<day>.jsonl``: the use, the
 model, tokens, seconds, whether it failed, and the plan's window shares after it. Never a
-username, a prompt, or a reply (rule 6). Standard library only.
+username, a prompt, or a reply. Standard library only.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from typing import Any
 
 from lerni.student.students import default_data_dir
 
-KEEP_DAYS = 90  # usage lines kept this long, then deleted
 _USE: contextvars.ContextVar[str] = contextvars.ContextVar("lerni_use", default="")
 
 
@@ -44,19 +43,15 @@ class UsageLog:
     def __init__(self, root: Path | None = None) -> None:
         self.root = (root or default_data_dir()) / "usage"
         self._lock = threading.Lock()  # one line at a time, never interleaved
-        self._pruned: date | None = None  # the day old files were last deleted
 
     def add(self, record: dict[str, Any], now: datetime | None = None) -> None:
         """Append one call's numbers to today's file (best effort: never fails a call)."""
         now = now or datetime.now()
-        if self._pruned != now.date():  # once a day, so 90 days holds without a restart
-            self._pruned = now.date()
-            self.prune(now.date())
         line = {"at": now.isoformat(timespec="seconds"), **record}  # to the second: enough
         try:
             with self._lock:
                 self.root.mkdir(parents=True, exist_ok=True)  # made by the first call
-                # one file per day, so old days are deleted whole
+                # one file per day: easy to read a range of days
                 with (self.root / f"{now.date().isoformat()}.jsonl").open(
                     "a", encoding="utf-8"
                 ) as handle:
@@ -83,18 +78,6 @@ class UsageLog:
             day += timedelta(days=1)  # the next day's file
         return out
 
-    def prune(self, today: date | None = None) -> int:
-        """Delete days older than 90; returns how many files went."""
-        cutoff = (today or date.today()) - timedelta(days=KEEP_DAYS)  # older than this goes
-        gone = 0  # files deleted
-        for path in self.root.glob("*.jsonl") if self.root.is_dir() else []:
-            try:
-                if date.fromisoformat(path.stem) < cutoff:
-                    path.unlink()
-                    gone += 1
-            except (ValueError, OSError):
-                continue  # not a day's file, or already gone
-        return gone
 
 
 def by_feature(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:

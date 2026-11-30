@@ -1308,7 +1308,7 @@ class RaceDesk:
         self.embedder = embedder  # race checks by meaning (v3.40); None: words only
         self._skip: dict[str, frozenset[str]] = {}  # removed names goals win over; memory only
         self.grader = grader  # grades bonus answers; with none, races have no bonus
-        self.log = log  # the conversation log: only a worrying or ungraded bonus answer goes there
+        self.log = log  # the conversation log: race questions, worrying or ungraded bonus answers
         self.speech = speech  # reads questions aloud (v3.29); None: no 🔊
         self._spoken: dict[str, tuple[str, dict[Any, bytes]]] = {}  # username: (race, clips)
         self.garage = garage  # the cars in reach give questions real numbers (v3.19)
@@ -1554,6 +1554,7 @@ class RaceDesk:
                                                                              START_LEVEL))
                                for q in qs] for qs in (new, new_spare))
             agreed = {id(q) for q in self._verify(new + new_spare)}  # one blind check per try
+            self._log_written(username, new + new_spare, agreed, today)  # every candidate
             kept += [q for q in new if id(q) in agreed]
             spare += [q for q in new_spare if id(q) in agreed]
             written = raw.get("questions") if isinstance(raw, dict) else None
@@ -1593,8 +1594,23 @@ class RaceDesk:
         except Exception as exc:  # noqa: BLE001 - a full disk: memory still holds them
             print(f"Questions ahead not saved ({type(exc).__name__}).", flush=True)
 
+    def _log_written(self, username: str, questions: list[Question], agreed: set[int],
+                     today: date) -> None:
+        # the funnel's start: every question written, checked or doubted, raced or not
+        if self.log is None:
+            return
+        for q in questions:
+            fields = {("key" if k == "answer" else k): v for k, v in asdict(q).items()
+                      if k != "question"}  # choices, why, labels; the right index as "key"
+            try:  # best effort: a write never waits on the log
+                self.log.write(username, {"question": q.question, "answer": "", "tags": {
+                    "race": {"written": today.isoformat(), "checked": id(q) in agreed,  # or skipped
+                             "q": question_hash(q.question), **fields}}})  # q joins results
+            except Exception:  # noqa: BLE001 - a full disk: the race still gets its questions
+                pass
+
     def purge_ahead(self, today: date) -> None:
-        """Delete earlier days' questions on disk (each morning); never raises."""
+        """Delete earlier days' questions on disk (each midnight); never raises."""
         try:
             if self.ahead is not None:
                 self.ahead.purge(today)
@@ -1980,6 +1996,7 @@ class RaceDesk:
             self._read_done(username, race)
         if turn is not None:
             self._log(username, race, number, turn.right, took)
+            self._log_raced(username, race, number, choice, turn.right)
         return race, turn, awarded
 
     def _spaced(self, username: str, race: Race) -> None:
@@ -2205,6 +2222,20 @@ class RaceDesk:
                 "right": right, "seconds": round(max(took, 0.0), 1)})
             self._log_finish(username, race, day)
         except Exception:  # a broken map or a full disk: the answer still counts
+            pass
+
+    def _log_raced(self, username: str, race: Race, number: int, pick: int, right: bool) -> None:
+        # a raced question's words beside its results line, in the conversation log (v4.17.2)
+        if self.log is None:
+            return
+        q = race.questions[number]
+        try:  # best effort: the race never stops for its log
+            self.log.write(username, {
+                "question": q.question, "answer": q.choices[pick],  # asked, and picked
+                "tags": {"race": {"race": race.id, "q": question_hash(q.question),  # joins results
+                                  "choices": list(q.choices), "key": q.answer, "pick": pick,
+                                  "right": right, "why": q.why}}})
+        except Exception:  # noqa: BLE001 - a full disk: the answer still counts
             pass
 
     def _log_finish(self, username: str, race: Race, day: str) -> None:

@@ -6,7 +6,7 @@ Connections and goal suggestions wait as labels until a person ticks them (rule 
 connection steers races and Chat, and a ticked goal suggestion becomes the goal's notes. Goal
 steps need no tap; races take untried ones first. One JSON file per student in
 ``<data root>/suggestions/``: labels written by Claude and the educator's short notes, never
-the student's words (rule 6). Standard library only.
+the student's words. Standard library only.
 """
 
 from __future__ import annotations

@@ -42,7 +42,7 @@ These hold for every version.
 
 **For every student:**
 
-- Conversation text is kept on the home server only in logs the admin can read, deleted after a year; never in browser storage. The ongoing conversation lives in memory until New conversation or a server restart. Also saved: the account and the interest map (interest names, goals and notes, dates, and links).
+- Conversation text and race questions are kept on the home server in logs the admin can read, for good while only the family uses Lerni; never in browser storage. The ongoing conversation lives in memory until New conversation or a server restart. Also saved: the account and the interest map (interest names, goals and notes, dates, and links).
 - No account details (name, username) are sent to Claude; their own messages can still contain anything.
 - Goals are saved only from a person's tap: an educator, or an independent student for their own map. Claude may propose goals for a person to accept; the tagger only records interests, time, and links.
 - Nothing is sent to an outside service without consent at the moment of sending. In the family prototype, pressing Send (or Upload) is that consent: everyone in the household knows where messages go, so the screen carries no notice. A short notice comes back before anyone outside the family uses it.
@@ -260,6 +260,7 @@ Public access and a native iPad app.
 - 2026-11-18: Chat's job and the night job (the admin's idea): Chat finds out what the student likes, and each night Lerni turns that into bridges to the goals (shortlisted by meaning with local embeddings, proposed for the educator's tick) and writes the day's questions ahead, so the session waits less.
 - 2026-11-18: Measurement (the admin's decisions): labels come only from people, never from Claude's outputs. Declined: Bayesian knowledge tracing (too few answers per idea to pin down its parameters; a Beta posterior per goal instead), and embedding clusters to suggest new areas (maps are small and areas mostly fixed; the area sorter's error rate is the share of sorted goals a person moved, read from the change journal).
 - 2026-11-18: No Django now (the admin's decision): the web framework isn't what limits Lerni's scale; the Claude plan is, with JSON files in one process and state held in memory. The core (about 12,400 lines) has no Gradio in it and carries over; only the web layer (about 5,100 lines) would be rebuilt. The rebuild waits for Beyond the family, unless Gradio blocks a screen first.
+- 2026-11-30: Keep everything on the home server (the admin's decision, while Lerni is in learning and optimization mode and only the family uses it): no retention limits, and every race question and reading passage is logged when written and every race answer with the pick, so the data can improve the product. The only limits: nothing private in the public repo, and no outside service the admin hasn't chosen. Privacy is designed back in before Lerni leaves the home server or anyone outside the family uses it. (Replaces the 2026-10-19 one-year logs and rule 6's text-only-in-logs.)
 
 ## Open questions
 

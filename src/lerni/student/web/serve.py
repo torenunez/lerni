@@ -146,7 +146,6 @@ def serve(
     private(default_data_dir())  # and the ones written before v3.34
     usage = Usage()  # one for every Claude call: the warning and the pause
     usage.log = UsageLog(default_data_dir())  # the usage meter (v4.12): numbers only
-    usage.log.prune()  # days past 90 go
     (speech, why_off), chat, tagger = _speech(), _claude_chat(usage), _claude_tagger(usage)
     embedder, why_words = _embedder()
     version = running_version()
@@ -180,7 +179,7 @@ def serve(
         flush=True,
     )
     print("Race checks by meaning: " + ("on" if embedder else f"off ({why_words})"), flush=True)
-    print("Conversation logs (a year): lerni logs", flush=True)
+    print("Conversation logs (kept): lerni logs", flush=True)
     print("Private: home network or tailnet only. Press Ctrl-C to stop.", flush=True)
     # Gradio keeps each open page connected; without a time limit, Ctrl-C waits forever
     uvicorn.run(
