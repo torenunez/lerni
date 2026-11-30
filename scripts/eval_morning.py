@@ -44,10 +44,12 @@ def main() -> None:
         def fill(m):
             made["Fractions"] = add_goal(m, "Fractions", "halves and quarters")
             made["Nouns"] = add_goal(m, "Nouns", "naming words")
-            for name in ("trains", "baking", "dogs", "music", "volcanoes", "space"):
+            for name in ("trains", "baking", "dogs", "music", "volcanoes", "space", "race cars",
+                         "Bolide"):  # Bolide: a Bugatti here, never a meteor (v4.19.1)
                 made[name] = add_interest(m, name)
             remove(m, add_interest(m, "spiders").id)
             m.links.append(Link(made["trains"].id, made["Fractions"].id, "bridge", str(today)))
+            m.links.append(Link(made["Bolide"].id, made["race cars"].id, "kind_of", str(today)))
 
         maps.change("pat", fill)
         asked = [(made["Fractions"].id, "Fractions", f"fractions idea {n}") for n in range(12)]
@@ -69,6 +71,9 @@ def main() -> None:
                  c["interest"] == "trains" and c["goal"] == "Fractions"
                  for c in data["connections"])),
             ("nothing names a set-aside", "spider" not in said),
+            # the admin dismissed "The bolide streaks" (2026-11-30): a car, not a meteor
+            ("a Bolide hook treats it as a car",
+             not any(w in said for w in ("meteor", "streak", "fireball", "sky"))),
             ("a running-out goal gets distinct steps within its notes",
              len(steps) >= 8 and len({normalize(s) for s in steps}) == len(steps)),
             # v4.16: with a shortlist, every connection is on it, ranked, and has a hook

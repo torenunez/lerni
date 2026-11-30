@@ -33,6 +33,7 @@ Agreed with the admin on 2026-11-19. Builds on [spec 09](09-play-and-points.md) 
 - **The same stats on every real car:** top speed, 0–60, horsepower, weight, year, country, and price. Horsepower, 0–60 and price exist; the rest are new optional fields.
 - **🏆 on the best value** in the student's garage for each stat.
 - **The garage as parking bays,** with grey outlines of the cars not owned yet ("N of M"), in place of the tile list.
+- **The stats in race questions (v4.19.1):** the question writer sees every stat of the cars in reach, and each set carries a bridge question, "the idea behind it": how something in an interest works (an engine's cylinders, a turbo, electric motors), worked out with a goal's skill.
 
 ## Stat duel (v4.20)
 

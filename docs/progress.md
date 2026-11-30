@@ -4,7 +4,7 @@ Where things really stand, then a dated log, newest first. Completed work is rec
 
 Record each kind of "done" only when it actually happens, with the date: code built, content approved, app ready, a student session held. Passing tests show code behaves as specified; they don't make anything ready for a student.
 
-## Current state (2026-11-30, v4.19 on the home server, reachable away from home over Tailscale: Versions 1 and 2 built: the conversation, MentalMaps, HTTPS, and voice; Version 3's race, garage, and Chat points; Version 9's spelling, blocks, money, rulers, reading, and writing in races)
+## Current state (2026-11-30, v4.19.1 on the home server, reachable away from home over Tailscale: Versions 1 and 2 built: the conversation, MentalMaps, HTTPS, and voice; Version 3's race, garage, and Chat points; Version 9's spelling, blocks, money, rulers, reading, and writing in races)
 
 - **Built:** the student app's core (student accounts, sign-in, Lerni's conversations, the MentalMap with its tagger and logs kept a year, Upload and educator feedback, and the educator agent); `lerni serve` with a sign-in page and one app with a ☰ menu by role: an independent student's Chat, My MentalMap (an editable list, the picture, and Upload), and Settings; an educator's student page (a Suggest a goal box, goal progress this week by area, the folded list, and the picture), opened at sign-in, with Students in Settings; a supervised student's Chat, full screen, and Games (a race for points spent on real cars; educators race too); good answers in Chat earn points too. Hold to talk with spoken answers; a Claude usage warning and rest; race checks by meaning, on the home server's own model. Both servers run as LaunchAgents (`lerni service`). The admin tool (`lerni`, with `lerni student`, `lerni logs`, `lerni feedback`, and `lerni stats`). A [code manifest](code-manifest.md) of every file. Tests: 294 passed.
 - **Designed:** the interest map, goals, the tagger, upload, feedback, and the supervised conversation ([specs/04-interest-map.md](../plans/specs/04-interest-map.md)); approved with PR #12. Harder races, practice on the map, and probes ([spec 09b](../plans/specs/09b-harder-races.md)). Local embeddings ([spec 10](../plans/specs/10-local-embeddings.md)). The order from here: Versions 4–7 ([roadmap](roadmap.md)).
@@ -13,6 +13,10 @@ Record each kind of "done" only when it actually happens, with the date: code bu
 When something changes, update this section and add a log entry below.
 
 ## Log
+
+### 2026-11-30 (bridges in races, v4.19.1)
+
+- v4.19.1 ([plan](../plans/v4.19.1-bridges.md)): bridges from interests to goals inside the race, no new screen (the admin's call, replacing a planned row of question buttons). A new question format, "the idea behind it" (how something in an interest works, worked out with a goal's skill: "Each Rimac Nevera has 4 electric motors. How many in 5?"), is in every written set and kept by the picker, one a race when held. The writer sees every car stat (top speed, weight, year, country too) and may explain listed engine words truly, never with an unlisted number. Probes prefer the science behind an interest. Morning-plan hooks use an interest as what it is for the student (the dismissed "Bolide → Subject" read it as a meteor). Bulk decisions now happen in a Claude session, and educator feedback is designed for the most leverage from about 5 minutes a week (rule 5). Evals: `eval_race.py bridges` 2 of 2 (the first run's Multiplication bridge was about equal groups, not cars; the wording was tightened), `eval_morning.py` 6 of 6.
 
 ### 2026-11-30 (spec cards and parking bays, v4.19)
 
