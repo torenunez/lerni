@@ -514,8 +514,8 @@ def test_a_car_out_of_reach_shows_only_its_picture_name_and_price(tmp_path):
     quick = Garage(tmp_path).car("a")
     locked, open_ = card_html(quick, locked=True), card_html(quick)
     assert "Quick" in locked and "$100,000" in locked and "family car" in locked
-    assert "⚡" not in locked and "Car facts" not in locked  # earned by saving up
-    assert "⚡" in open_ and "Car facts" in open_ and "V8" in open_
+    assert "⚡" not in locked and "Spec card" not in locked  # earned by saving up
+    assert "⚡" in open_ and "Spec card" in open_ and "V8" in open_
 
 
 def test_a_person_moves_a_goal_to_another_area(tmp_path):

@@ -13,6 +13,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from lerni.student.schedule import next_delivery
 from lerni.student.students import default_data_dir
@@ -35,6 +36,10 @@ class Car:
     note: str = ""  # e.g. "Limited to 250 cars"
     picture: str = ""  # a file in <data>/cars/
     coming: bool = False  # covered until its delivery day (v4.17)
+    top_speed_mph: int = 0  # v4.19's spec card; 0 when unknown
+    weight_lb: int = 0  # curb weight
+    year: int = 0  # the model year it went on sale
+    country: str = ""  # where it's made
 
 
 CARS = (
@@ -188,6 +193,14 @@ def arrival_day(day: date, today: date) -> str:
     return f"{day:%A}" if days <= 7 else f"{day:%b} {day.day}"  # "Friday", or "Nov 28"
 
 
+def _whole(value: Any) -> int:
+    """An optional whole number from the garage file; 0 for missing or not a number."""
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0  # tolerant: the car still loads, the stat shows as unknown
+
+
 class Garage:
     """The cartoon cars in code, plus real cars from the home server's private garage file."""
 
@@ -224,6 +237,10 @@ class Garage:
                     str(item.get("note", "")),
                     picture,
                     item.get("coming") is True,  # only a real true covers it
+                    _whole(item.get("top_speed_mph")),  # optional: a bad one shows as unknown
+                    _whole(item.get("weight_lb")),
+                    _whole(item.get("year")),
+                    str(item.get("country") or "")[:40],
                 )
             except (KeyError, TypeError, ValueError, OverflowError):
                 continue  # a bad entry is skipped alone

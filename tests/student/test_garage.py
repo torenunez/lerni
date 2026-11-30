@@ -164,3 +164,27 @@ def test_only_cars_in_reach_reach_the_race(tmp_path):
     except RaceUnavailable:
         pass  # no questions: only the prompt matters here
     assert heard.prompts and not any("Their cars" in p for p in heard.prompts)
+
+
+def test_spec_cards_show_the_new_stats_and_a_trophy_on_the_garage_best(tmp_path):
+    # v4.19: optional stats load, a bad one shows as unknown, and the best of their cars wins
+    from lerni.student.garage import Garage
+    from lerni.student.web.games import card_html, trophies
+
+    cars = [
+        {"id": "a", "name": "Fast A", "usd": 100000, "zero_to_60": 2.5, "picture": "a.webp",
+         "top_speed_mph": 220, "weight_lb": 3000, "year": 2024, "country": "Italy"},
+        {"id": "b", "name": "Quick B", "usd": 90000, "zero_to_60": 2.1, "picture": "b.webp",
+         "top_speed_mph": "fast", "weight_lb": 3000},  # a bad number never drops the car
+    ]
+    (tmp_path / "cars").mkdir()
+    for name in ("a.webp", "b.webp"):  # a car loads only with its picture
+        (tmp_path / "cars" / name).write_bytes(b"RIFF")
+    (tmp_path / "garage.json").write_text(json.dumps({"cars": cars}))
+    by_id = {c.id: c for c in Garage(tmp_path).cars}
+    a, b = by_id["a"], by_id["b"]
+    assert (b.top_speed_mph, b.country) == (0, "")
+    wins = trophies([a, b])
+    assert wins["a"] == {"top_speed_mph", "weight_lb"} and wins["b"] == {"zero_to_60", "weight_lb"}
+    assert "220 mph 🏆" in card_html(a, owned=True, wins=wins["a"]) and "Italy" in card_html(a)
+    assert "<span>Top speed</span><span>—</span>" in card_html(b)  # same rows, unknown shown
