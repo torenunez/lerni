@@ -378,11 +378,12 @@ def card_html(c: Car, owned: bool = False, locked: bool = False,
             f'<span class="lerni-usd">${c.usd:,}</span>'
             f'<span class="lerni-like">{family_cars(c.usd)}</span>'
         )
-    specs = "".join(  # the same stats on every real car; a cartoon car has none
+    specs = "".join(  # the same rows on every real car, "—" when unknown; a cartoon has none
         f'<div class="lerni-spec"><span>{label}</span>'
-        f'<span>{html.escape(show(v))}{" 🏆" if key in wins else ""}</span></div>'
-        for key, label, show, _ in SPECS if (v := getattr(c, key))
-    )
+        f'<span>{html.escape(show(v)) if (v := getattr(c, key)) else "—"}'
+        f'{" 🏆" if key in wins else ""}</span></div>'
+        for key, label, show, _ in SPECS
+    ) if c.usd else ""
     facts = [f"{k}: {v}" for k, v in (("Engine", c.engine), ("Drive", c.drive)) if v]
     facts += [c.note] if c.note else []
     if c.usd:

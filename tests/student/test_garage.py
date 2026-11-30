@@ -187,3 +187,4 @@ def test_spec_cards_show_the_new_stats_and_a_trophy_on_the_garage_best(tmp_path)
     wins = trophies([a, b])
     assert wins["a"] == {"top_speed_mph", "weight_lb"} and wins["b"] == {"zero_to_60", "weight_lb"}
     assert "220 mph 🏆" in card_html(a, owned=True, wins=wins["a"]) and "Italy" in card_html(a)
+    assert "<span>Top speed</span><span>—</span>" in card_html(b)  # same rows, unknown shown
