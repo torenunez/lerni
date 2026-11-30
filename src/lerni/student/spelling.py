@@ -3,7 +3,8 @@ grades it (spec 11).
 
 One JSON file per player in ``<data root>/spelling/``: the words (chosen by the educator or
 by Lerni), the sentences Claude wrote for them, counts, mistake labels, a level, and the last
-few answers as right or wrong; never what the student typed (not yet kept). Standard library only.
+few answers as right or wrong; what the student typed is in the ledger, not here.
+Standard library only.
 """
 
 from __future__ import annotations
@@ -379,7 +380,7 @@ class SpellingDesk:
         return Typed(self.kind, self.prompt, key=word, label=word)  # the word is the label
 
     def check(self, username: str, item: Typed, text: str, today: date) -> Checked:
-        """Grade ``text`` by code and record how it went; ``text`` itself goes no further."""
+        """Grade ``text`` by code and record how it went; the race logs ``text`` to the ledger."""
         label = mistake(item.key, text[:MAX_TYPED])  # "" when right
         parts = self._record(username, item.key, label, today)
         # right: its parts (un · happy); missed: the card marks the letters instead

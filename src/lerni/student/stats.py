@@ -1,9 +1,9 @@
 """A read-only copy of the student data in SQLite, for questions the app doesn't answer.
 
-``<data root>/stats.sqlite``: labels and numbers only, rebuilt whole from the accounts, maps,
-results, and concepts, so it's never the source of truth and has no migrations. Conversation
-logs, feedback, goal notes, display names, and passwords are never read into it. Standard
-library only.
+``<data root>/stats.sqlite``: rebuilt whole from the accounts, maps, results, concepts, and the
+question ledger (v4.17.3: each question's text, pick, and writer's inputs), so it's never the
+source of truth and has no migrations. Conversation logs, feedback, goal notes, display names,
+and passwords aren't read into it. Standard library only.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from lerni.student.interests import Entry, InterestMap, MapStore, area_group
+from lerni.student.ledger import Ledger, fold
 from lerni.student.students import USERNAME_RE
 
 FILE = "stats.sqlite"
@@ -47,7 +48,22 @@ CREATE TABLE concepts (username TEXT, goal_id TEXT, goal TEXT, concept TEXT, fir
 CREATE TABLE goal_levels (username TEXT, goal_id TEXT, level INTEGER, box INTEGER, due TEXT);
 CREATE TABLE connections (username TEXT, rank INTEGER, similarity REAL, shortlist INTEGER,
     proposed TEXT, state TEXT, closed TEXT);
+CREATE TABLE writes (username TEXT, at TEXT, write_id TEXT, writer TEXT, try INTEGER,
+    model TEXT, version TEXT, system TEXT, failed TEXT, written INTEGER, prompt TEXT, raw TEXT);
+CREATE TABLE questions (username TEXT, qid TEXT, q TEXT, write_id TEXT, chosen TEXT,
+    written_at TEXT, kind TEXT, goal_id TEXT, goal TEXT, concept TEXT, level INTEGER,
+    format TEXT, setting TEXT, probe TEXT, reading TEXT, question TEXT, choices TEXT, key TEXT,
+    why TEXT, dropped_at TEXT, shown_at TEXT, race TEXT, position INTEGER, answered_at TEXT,
+    pick INTEGER, picked TEXT, typed TEXT, right INTEGER, seconds REAL, nudges INTEGER,
+    tier TEXT, outcome TEXT);
+CREATE TABLE question_events (username TEXT, at TEXT, event TEXT, qid TEXT, race TEXT,
+    data TEXT);
 """
+QUESTION_COLUMNS = ("username", "qid", "q", "write_id", "chosen", "written_at", "kind", "goal_id",
+                    "goal", "concept", "level", "format", "setting", "probe", "reading",
+                    "question", "choices", "key", "why", "dropped_at", "shown_at", "race",
+                    "position", "answered_at", "pick", "picked", "typed", "right", "seconds",
+                    "nudges", "tier", "outcome")
 
 
 @dataclass(frozen=True)
@@ -201,6 +217,31 @@ def _add_concepts(db: sqlite3.Connection, path: Path, user: str) -> int:
     return 0
 
 
+def _cell(value: Any) -> Any:
+    # lists and dicts as JSON text, so SQLite keeps them whole
+    return json.dumps(value, ensure_ascii=False) if isinstance(value, (list, dict)) else value
+
+
+def _add_ledger(db: sqlite3.Connection, root: Path) -> None:
+    # the question ledger (v4.17.3): its writes, one row per question, and every event raw
+    events = Ledger(root).read()
+    for e in events:
+        db.execute("INSERT INTO question_events VALUES (?,?,?,?,?,?)",
+                   (e["username"], e.get("at"), e.get("event"), e.get("qid"), e.get("race"),
+                    json.dumps(e, ensure_ascii=False)))
+        if e.get("event") == "write":
+            raw = e.get("raw") if isinstance(e.get("raw"), dict) else {}
+            qs = raw.get("questions") if isinstance(raw.get("questions"), list) else []
+            db.execute("INSERT INTO writes VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (e["username"], e.get("at"), e.get("write_id"), e.get("writer", "race"),
+                        e.get("try"), e.get("model"), e.get("version"), e.get("system"),
+                        e.get("failed"), len(qs), e.get("prompt"),
+                        _cell(e.get("raw"))))
+    for row in fold(events):
+        db.execute(f"INSERT INTO questions VALUES ({','.join('?' * len(QUESTION_COLUMNS))})",
+                   [_cell(row.get(c)) for c in QUESTION_COLUMNS])
+
+
 def build(root: Path) -> Built:
     """Rebuild ``root/stats.sqlite`` from the data folder, swapped in whole.
 
@@ -232,6 +273,10 @@ def build(root: Path) -> Built:
                     skipped += 1
                     continue
                 skipped += _add_student(db, root, file.stem, account)
+            try:
+                _add_ledger(db, root)
+            except (*BAD, OSError):  # a broken ledger never stops the rest
+                skipped += 1
             db.commit()
             students = db.execute("SELECT COUNT(*) FROM students").fetchone()[0]
             answers = db.execute("SELECT COUNT(*) FROM answers").fetchone()[0]

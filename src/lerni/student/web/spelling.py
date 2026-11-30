@@ -1,8 +1,8 @@
 """Spelling: the educator's fold on the student's page, and a missed word marked for the race
 card (v4.10; the student's own section moved into races in v4.11).
 
-Handlers re-read the viewer on every request. A typed answer is shown only on screen and
-not yet kept.
+Handlers re-read the viewer on every request. A typed answer is shown on screen and kept in
+the question ledger (by the race).
 """
 
 from __future__ import annotations

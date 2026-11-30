@@ -89,7 +89,7 @@ def test_a_reading_race_asks_five_kinds_nudges_once_and_keeps_nothing_said(tmp_p
     assert [r["n"] for r in reading.store.get("sam")["open"]] == [2]
     rows = [r for r in results.read("sam") if r.get("kind") == "read"]
     assert len(rows) == QUESTIONS_PER_RACE  # every answer logged as a label
-    # nothing said or typed is on disk (not kept yet)
+    # nothing said or typed is in the reading files (the ledger keeps it)
     files = [f for f in tmp_path.rglob("*") if f.is_file()]
     assert not any(b"zqx" in f.read_bytes() for f in files)
 

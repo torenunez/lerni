@@ -219,6 +219,7 @@ class Question:
     format: str = ""  # its rolled format (v3.42), a fixed label for the results log
     setting: str = ""  # the interest it was set in (v3.43), the map's spelling
     reading: str = ""  # a reading race's question (v4.13), as "narrative:kind": no goal
+    qid: str = ""  # its ledger id (v4.17.3), set when written; "" before
 
 
 def _facts(c: Car) -> str:
@@ -1229,6 +1230,11 @@ def _version() -> str:
         return ""
 
 
+def _short_hash(text: str) -> str:
+    """A prompt's fingerprint for the ledger: a new one each time the prompt changes."""
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
 def spread(questions: list[Question]) -> list[Question]:
     """Take turns across the goals, so a race isn't five questions about one of them."""
     by_goal: dict[str, list[Question]] = {}
@@ -1301,14 +1307,16 @@ class RaceDesk:
                  results: ResultsLog | None = None, garage: Garage | None = None,
                  grader: Checker | None = None, log: Any = None, speech: Any = None,
                  embedder: Embedder | None = None, bank: BankStore | None = None,
-                 ahead: AheadStore | None = None, guidance: Any = None) -> None:
+                 ahead: AheadStore | None = None, guidance: Any = None,
+                 ledger: Any = None) -> None:
         self.bank = bank  # the educator's ratings steer each write (v4.5); None: no bank
         self.guidance = guidance  # the educator's ticked notes (v4.9); None: none
         self.quizzer, self.maps, self.points, self.concepts = quizzer, maps, points, concepts
         self.embedder = embedder  # race checks by meaning (v3.40); None: words only
         self._skip: dict[str, frozenset[str]] = {}  # removed names goals win over; memory only
         self.grader = grader  # grades bonus answers; with none, races have no bonus
-        self.log = log  # the conversation log: race questions, worrying or ungraded bonus answers
+        self.log = log  # the conversation log: worrying or ungraded bonus answers
+        self.ledger = ledger  # every question's life, as events (v4.17.3); None: not kept
         self.speech = speech  # reads questions aloud (v3.29); None: no 🔊
         self._spoken: dict[str, tuple[str, dict[Any, bytes]]] = {}  # username: (race, clips)
         self.garage = garage  # the cars in reach give questions real numbers (v3.19)
@@ -1508,18 +1516,25 @@ class RaceDesk:
             self._car_fact[username] = car_fact
         kept: list[Question] = []
         spare: list[Question] = []  # good but repeated: better than no race
-        for _ in range(2):  # one more try if too few questions pass the checks
+        for attempt in range(2):  # one more try if too few questions pass the checks
+            prompt = quiz_input(
+                m, today, supervised, recent, levels, cars, due, picked or None, probed,
+                history, deal(m, dealt, used, self.dice, targets=targets),
+                connections=targets, steps=steps, car_fact=car_fact, marked=marked,
+                guidance=guide)
+            write = {"write_id": uuid.uuid4().hex, "try": attempt + 1, "picked": picked,
+                     "model": getattr(self.quizzer, "model", ""), "version": _version(),
+                     "system": _short_hash(QUIZ_SYSTEM),  # changes when the prompt does
+                     "prompt": prompt, "car_fact": car_fact}  # provenance, for before/after
             try:
                 with using("race-write"):  # the meter's name for this call
-                    raw = self.quizzer.write(QUIZ_SYSTEM, quiz_input(
-                        m, today, supervised, recent, levels, cars, due, picked or None, probed,
-                        history, deal(m, dealt, used, self.dice, targets=targets),
-                        connections=targets, steps=steps, car_fact=car_fact, marked=marked,
-                        guidance=guide))
+                    raw = self.quizzer.write(QUIZ_SYSTEM, prompt)
             except RaceUnavailable:
                 raise
             except Exception as exc:  # never show what went wrong inside
+                self._event(username, "write", **write, failed=type(exc).__name__)
                 raise RaceUnavailable(NOT_READY) from exc
+            self._event(username, "write", **write, raw=raw)  # repeats Claude wrote, too
             # both tries count together, each new one unlike the ones before
             new_spare: list[Question] = []
             # due ideas may be a bonus too: only recent, held, and this set's ideas are out
@@ -1549,12 +1564,16 @@ class RaceDesk:
             # the good ones not picked come before repeats, if the blind check leaves too few
             new_spare[:0] = [q for q in new if all(q is not v for v in varied)]
             new = varied
-            # each at the level its goal was written for, for the results log
-            new, new_spare = ([q if q.probe else replace(q, level=levels.get(q.goal_id,
-                                                                             START_LEVEL))
-                               for q in qs] for qs in (new, new_spare))
+            # each at the level its goal was written for, with its ledger id
+            new, new_spare = ([replace(q if q.probe else replace(
+                q, level=levels.get(q.goal_id, START_LEVEL)), qid=uuid.uuid4().hex)
+                for q in qs] for qs in (new, new_spare))
             agreed = {id(q) for q in self._verify(new + new_spare)}  # one blind check per try
-            self._log_written(username, new + new_spare, agreed, today)  # every candidate
+            for q in new + new_spare:  # every candidate: the funnel's start
+                chosen = ("doubted" if id(q) not in agreed
+                          else "kept" if any(q is n for n in new) else "spare")
+                self._event(username, "written", write_id=write["write_id"], chosen=chosen,
+                            q=question_hash(q.question), **asdict(q))  # q joins results
             kept += [q for q in new if id(q) in agreed]
             spare += [q for q in new_spare if id(q) in agreed]
             written = raw.get("questions") if isinstance(raw, dict) else None
@@ -1594,20 +1613,29 @@ class RaceDesk:
         except Exception as exc:  # noqa: BLE001 - a full disk: memory still holds them
             print(f"Questions ahead not saved ({type(exc).__name__}).", flush=True)
 
-    def _log_written(self, username: str, questions: list[Question], agreed: set[int],
-                     today: date) -> None:
-        # the funnel's start: every question written, checked or doubted, raced or not
-        if self.log is None:
-            return
-        for q in questions:
-            fields = {("key" if k == "answer" else k): v for k, v in asdict(q).items()
-                      if k != "question"}  # choices, why, labels; the right index as "key"
-            try:  # best effort: a write never waits on the log
-                self.log.write(username, {"question": q.question, "answer": "", "tags": {
-                    "race": {"written": today.isoformat(), "checked": id(q) in agreed,  # or skipped
-                             "q": question_hash(q.question), **fields}}})  # q joins results
-            except Exception:  # noqa: BLE001 - a full disk: the race still gets its questions
-                pass
+    def _event(self, username: str, event: str, **fields: Any) -> None:
+        # one ledger line; the ledger never raises, so neither does this
+        if self.ledger is not None:
+            self.ledger.add(username, event, **fields)
+
+    def _shown(self, username: str, race: Race) -> None:
+        # each slot as the race starts: what was asked, where, and in which race
+        race.questions = [q if q.qid else replace(q, qid=uuid.uuid4().hex)  # reading's
+                          for q in race.questions]
+        bonus = BONUS_AT if race.lucky and race.bonus is not None else None
+        for n, q in enumerate(race.questions):
+            item = race.typed.get(n)  # a typed slot replaces the choice question there
+            if n == bonus and race.bonus is not None:  # the explain-it question takes this slot
+                self._event(username, "shown", qid=f"{race.id}-bonus", race=race.id, position=n,
+                            kind="bonus", **asdict(race.bonus))
+            elif item is not None:
+                self._event(username, "shown", qid=f"{race.id}-{n}", race=race.id, position=n,
+                            kind=item.kind, **{k: v for k, v in asdict(item).items()
+                                               if k != "kind"})
+            else:
+                self._event(username, "shown", race=race.id, position=n,
+                            q=question_hash(q.question),  # joins the results
+                            kind="read" if q.reading else "choice", **asdict(q))
 
     def purge_ahead(self, today: date) -> None:
         """Delete earlier days' questions on disk (each midnight); never raises."""
@@ -1698,9 +1726,10 @@ class RaceDesk:
                 self.points.start_race(username, day)  # raises the "closed for today" line
             if (reading := self._reading_race(username, day, boost, car, rivals)) is not None:
                 self.prefill(username, supervised)  # the next normal race's questions
+                self._shown(username, reading)
                 return reading  # a reading race: no bonus, spelling, or pictures
             if (writing := self._writing_race(username, day, boost, car, rivals)) is not None:
-                self.prefill(username, supervised)
+                self.prefill(username, supervised)  # its paragraph goes to the logs, not the ledger
                 return writing  # the day's paragraph, right after its reading race
             m, real = self._maps(username)
             with self._lock:
@@ -1712,6 +1741,7 @@ class RaceDesk:
             with self._lock:  # one step: count, and claim the writing, so no one writes twice
                 before = {id(q) for q in self._held(username, day)}
                 held = [q for q in self._held(username, day) if fits(q, m, real)]  # set aside since
+                unfit = [q for q in self._held(username, day) if not fits(q, m, real)]
                 short = not enough(held)
                 still = username in self._busy  # the wait ran out: theirs is still writing
                 mine = threading.Event() if short and not still else None
@@ -1727,7 +1757,10 @@ class RaceDesk:
                         self._busy.pop(username, None)
                     mine.set()
             m, real = self._maps(username)  # a person may have set something aside meanwhile
+            unfit += [q for q in held if not fits(q, m, real)]
             held = [q for q in held if fits(q, m, real)]
+            for q in unfit:  # held, never raced: the map moved on
+                self._event(username, "dropped", qid=q.qid, why="no longer fits the map")
             if not enough(held):
                 with self._lock:  # keep the ones that still fit for the next tap
                     self._sets[username] = (day.isoformat(), spread(held))
@@ -1754,6 +1787,7 @@ class RaceDesk:
                 self._races[username] = race
                 self._started[username] = self.clock()
         self.prefill(username, supervised)  # the next race starts quickly
+        self._shown(username, race)
         return race
 
     def _reading_race(self, username: str, day: date, boost: float, car: str,
@@ -1906,7 +1940,7 @@ class RaceDesk:
     def typed_answer(self, username: str, race_id: str, number: int, text: str,
                      today: date | None = None) -> tuple[Race | None, Turn | None, int]:
         """Check a typed slot's answer once, move the cars, and pay at the finish. The text is
-        checked in memory and goes no further. A repeat, stale, or double send gives no turn."""
+        kept in the question ledger. A repeat, stale, or double send gives no turn."""
         day = today or date.today()
         with self._lock:
             race = self._races.get(username)
@@ -1939,6 +1973,10 @@ class RaceDesk:
         finally:
             with self._lock:
                 self._checking.discard(race.id)
+        self._event(username, "answered", qid=f"{race.id}-{number}", race=race.id,
+                    position=number, typed=text, right=checked.right if turn else None,
+                    nudged=turn is None and race.nudge != "",  # a try before the grade
+                    seconds=round(max(took, 0.0), 1))
         if turn is None:
             return race, None, 0  # dropped or replaced meanwhile: nothing counts
         awarded = 0  # paid only at the finish
@@ -1996,7 +2034,10 @@ class RaceDesk:
             self._read_done(username, race)
         if turn is not None:
             self._log(username, race, number, turn.right, took)
-            self._log_raced(username, race, number, choice, turn.right)
+            q = race.questions[number]
+            self._event(username, "answered", qid=q.qid, race=race.id, position=number,
+                        pick=choice, picked=q.choices[choice], right=turn.right,
+                        seconds=round(max(took, 0.0), 1))
         return race, turn, awarded
 
     def _spaced(self, username: str, race: Race) -> None:
@@ -2058,8 +2099,8 @@ class RaceDesk:
 
     def answer_bonus(self, username: str, race_id: str, number: int, text: str,
                      supervised: bool = True) -> tuple[Race | None, Turn | None, int]:
-        """Grade a bonus answer once, move the cars, and award its ⭐. The answer stays in
-        memory only. A repeat, stale, or double send gives no turn."""
+        """Grade a bonus answer once, move the cars, and award its ⭐. The answer goes to the
+        question ledger. A repeat, stale, or double send gives no turn."""
         with self._lock:
             race = self._races.get(username)
             item = race.typed.get(number) if race is not None and race.id == race_id else None
@@ -2091,6 +2132,10 @@ class RaceDesk:
         finally:
             with self._lock:
                 self._grading.discard(race.id)
+        self._event(username, "answered", qid=f"{race.id}-bonus", race=race.id, position=number,
+                    kind="bonus", question=bonus.question, concept=bonus.concept,
+                    goal_id=bonus.goal_id, level=bonus.level, typed=text, tier=tier,
+                    counted=turn is not None)
         if turn is None:
             return race, None, 0
         awarded = self.points.award(username, f"{race.id}-bonus", "race", BONUS_POINTS[tier]) \
@@ -2222,20 +2267,6 @@ class RaceDesk:
                 "right": right, "seconds": round(max(took, 0.0), 1)})
             self._log_finish(username, race, day)
         except Exception:  # a broken map or a full disk: the answer still counts
-            pass
-
-    def _log_raced(self, username: str, race: Race, number: int, pick: int, right: bool) -> None:
-        # a raced question's words beside its results line, in the conversation log (v4.17.2)
-        if self.log is None:
-            return
-        q = race.questions[number]
-        try:  # best effort: the race never stops for its log
-            self.log.write(username, {
-                "question": q.question, "answer": q.choices[pick],  # asked, and picked
-                "tags": {"race": {"race": race.id, "q": question_hash(q.question),  # joins results
-                                  "choices": list(q.choices), "key": q.answer, "pick": pick,
-                                  "right": right, "why": q.why}}})
-        except Exception:  # noqa: BLE001 - a full disk: the answer still counts
             pass
 
     def _log_finish(self, username: str, race: Race, day: str) -> None:

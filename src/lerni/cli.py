@@ -23,7 +23,7 @@ console = Console()
 
 
 # Commands that must not touch the admin tool's database.
-_NO_DB_COMMANDS = {"serve", "student", "logs", "feedback", "map", "backup", "stats"}
+_NO_DB_COMMANDS = {"serve", "student", "logs", "feedback", "map", "backup", "stats", "ledger"}
 
 
 @app.callback()
@@ -39,6 +39,7 @@ def register_commands():
     from .commands import (
         backup,
         feedback,
+        ledger,
         logs,
         notify,
         organize,
@@ -89,6 +90,7 @@ def register_commands():
     app.add_typer(service.service_app, name="service")
     app.add_typer(student.student_app, name="student")
     app.command("logs")(logs.logs_cmd)
+    app.add_typer(ledger.ledger_app, name="ledger")
     app.add_typer(feedback.feedback_app, name="feedback")
     app.add_typer(map_cmd.map_app, name="map")
     app.add_typer(backup.backup_app, name="backup")

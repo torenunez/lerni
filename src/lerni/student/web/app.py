@@ -32,6 +32,7 @@ from lerni.student.feedback import FeedbackStore  # noqa: E402
 from lerni.student.garage import Garage  # noqa: E402
 from lerni.student.guidance import GuidanceStore  # noqa: E402
 from lerni.student.interests import MapStore  # noqa: E402
+from lerni.student.ledger import Ledger  # noqa: E402
 from lerni.student.logs import ConversationLog  # noqa: E402
 from lerni.student.meaning import Embedder  # noqa: E402
 from lerni.student.money import COINS  # noqa: E402
@@ -392,6 +393,7 @@ def build_app(
         return viewer.username if viewer else None
 
     maps, log = MapStore(root), ConversationLog(root)
+    ledger = Ledger(root)  # race questions' events (v4.17.3)
     points, garage = PointsStore(root), Garage(root)
 
     @app.get("/cars/{car_id}")
@@ -442,6 +444,7 @@ def build_app(
             garage=garage,
             grader=quizzer,  # and grades bonus answers
             log=log,  # a worrying bonus answer is kept where Chat's are
+            ledger=ledger,  # every question's life, for learning from the data (v4.17.3)
             speech=speech,  # reads questions aloud
             embedder=embedder,  # rewordings and set-asides by meaning
             bank=BankStore(root),  # the educator's ratings steer each write (v4.5)
@@ -466,7 +469,8 @@ def build_app(
         # typed questions in races (v4.11): spelling words (with the voice) and blocks
         races.sources = {"spell": spelling, "picture": PicturesDesk(PicturesStore(root), maps)}
         # reading races (v4.13): passages from the educator's sources, by the same small model
-        races.reading = ReadingDesk(ReadingStore(root), maps, writer=quizzer, log=log)
+        races.reading = ReadingDesk(ReadingStore(root), maps, writer=quizzer, log=log,
+                                    ledger=ledger)
         races.sources["read"] = races.reading  # its order and open answers are typed slots
         # writing races (v4.14): a paragraph after the reading race; misspellings to Spelling
         races.writing = WritingDesk(WritingStore(root), writer=quizzer, spelling=spelling, log=log)
