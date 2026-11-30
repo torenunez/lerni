@@ -3,7 +3,7 @@ a deploy doesn't throw them away and the next race doesn't wait for Claude.
 
 Stored per student at ``<data root>/ahead/<user>.json``: the day, and today's unraced
 questions and bonus questions as Claude wrote them (never a student's words). A file from an
-earlier day is deleted at start-up and each morning. Standard library only.
+earlier day is logged (v4.17.2), then deleted at start-up and each midnight. Standard library only.
 """
 
 from __future__ import annotations
@@ -41,19 +41,28 @@ class AheadStore:
                 {"day": day.isoformat(), "questions": questions, "bonuses": bonuses},
             )
 
-    def load(self, today: date) -> dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]]:
-        """Today's files only: (questions, bonuses) by username; a broken file is skipped."""
-        held = {}  # username: (questions, bonuses)
+    def _read_all(self) -> dict[str, tuple[str, list[dict[str, Any]], list[dict[str, Any]]]]:
+        # every file as (day, questions, bonuses) by username; a broken file is skipped
+        found = {}
         for path in sorted(self.root.glob("*.json")) if self.root.is_dir() else []:
             data = read_json(path) or {}  # unreadable: moved aside, never fatal
-            if data.get("day") != today.isoformat():
-                continue  # an earlier day's: purge deletes it
             qs, bs = data.get("questions"), data.get("bonuses")  # a hand edit may break either
-            held[path.stem] = (
+            found[path.stem] = (
+                str(data.get("day", "")),
                 [q for q in qs if isinstance(q, dict)] if isinstance(qs, list) else [],
                 [b for b in bs if isinstance(b, dict)] if isinstance(bs, list) else [],
             )
-        return held
+        return found
+
+    def load(self, today: date) -> dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]]]]:
+        """Today's files only: (questions, bonuses) by username; a broken file is skipped."""
+        return {u: (qs, bs) for u, (day, qs, bs) in self._read_all().items()
+                if day == today.isoformat()}  # an earlier day's: purge deletes it
+
+    def earlier(self, today: date) -> dict[str, tuple[str, list[dict[str, Any]],
+                                                       list[dict[str, Any]]]]:
+        """Earlier days' files, the ones purge deletes: (day, questions, bonuses) by username."""
+        return {u: held for u, held in self._read_all().items() if held[0] != today.isoformat()}
 
     def purge(self, today: date) -> int:
         """Delete every file from an earlier day (rule 6: kept until its day ends)."""
