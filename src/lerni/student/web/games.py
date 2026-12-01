@@ -18,6 +18,7 @@ from typing import Any
 import gradio as gr
 
 from lerni.student import news
+from lerni.student.duel import DuelDesk, DuelStore
 from lerni.student.garage import (
     Car,
     Garage,
@@ -54,6 +55,7 @@ from lerni.student.students import StudentStore
 from lerni.student.voice import ClipRefused, Speech, SpeechUnavailable, for_speaking, heard
 from lerni.student.web.accounts import PRIVATE, NotAllowed
 from lerni.student.web.ask import MAX_AT_ONCE, talk_preview
+from lerni.student.web.duel import DuelPanel
 from lerni.student.web.maps import map_owner
 from lerni.student.web.spelling import spelled_html
 from lerni.student.writing import CHECKLIST, MAX_PARAGRAPH, WRITE_FIRST
@@ -757,112 +759,124 @@ def games_tab(
             with gr.Row():
                 news_show = gr.Button("Show me", variant="primary", min_width=90)
                 news_ok = gr.Button("Got it", min_width=90)
-        hero = gr.HTML(elem_id="lerni-hero")  # your car and the next goal, when not racing
-        passage = gr.HTML(elem_id="lerni-passage", visible=False, padding=False)  # v4.13
-        track = gr.HTML(elem_id="lerni-track", visible=False)  # once a race starts
-        question = gr.Markdown(elem_classes="lerni-question")  # a tap reads it aloud (race.js)
-        # the hidden reader: race.js presses it for a tap on the card, or a wrong answer's why
-        speak = gr.Button(elem_id="lerni-read-go", elem_classes="lerni-hide")
-        hear = gr.State("")  # what it reads: "question", "why", or nothing
-        read_clip = gr.Textbox(
-            elem_id="lerni-clip-read", elem_classes="lerni-hide", container=False
-        )  # the clip for talk.js to play
-        choices = [gr.Button(visible=False, elem_classes="lerni-choice") for _ in range(3)]
-        talks = speech is not None
-        # the bonus: typed or spoken, like Chat's dock (talk.js drives the "bonus" parts)
-        with gr.Column(
-            elem_id="lerni-dock-bonus",
-            visible=False,
-            elem_classes="lerni-dock lerni-voice" if talks else "lerni-dock",
-        ) as dock:
-            if talks:
-                preview = gr.Markdown(elem_id="lerni-preview-bonus")  # what's heard so far
-                gr.Button("🎤\nHold to talk", elem_id="lerni-talk-bonus", elem_classes="lerni-talk")
-            with gr.Row(elem_classes="lerni-type"):
-                answer_box = gr.Textbox(
+        with gr.Column() as games_body:  # race and garage; hidden while a duel is open
+            hero = gr.HTML(elem_id="lerni-hero")  # your car and the next goal, when not racing
+            passage = gr.HTML(elem_id="lerni-passage", visible=False, padding=False)  # v4.13
+            track = gr.HTML(elem_id="lerni-track", visible=False)  # once a race starts
+            question = gr.Markdown(elem_classes="lerni-question")  # a tap reads it aloud (race.js)
+            # the hidden reader: race.js presses it for a tap on the card, or a wrong answer's why
+            speak = gr.Button(elem_id="lerni-read-go", elem_classes="lerni-hide")
+            hear = gr.State("")  # what it reads: "question", "why", or nothing
+            read_clip = gr.Textbox(
+                elem_id="lerni-clip-read", elem_classes="lerni-hide", container=False
+            )  # the clip for talk.js to play
+            choices = [gr.Button(visible=False, elem_classes="lerni-choice") for _ in range(3)]
+            talks = speech is not None
+            # the bonus: typed or spoken, like Chat's dock (talk.js drives the "bonus" parts)
+            with gr.Column(
+                elem_id="lerni-dock-bonus",
+                visible=False,
+                elem_classes="lerni-dock lerni-voice" if talks else "lerni-dock",
+            ) as dock:
+                if talks:
+                    preview = gr.Markdown(elem_id="lerni-preview-bonus")  # what's heard so far
+                    gr.Button("🎤\nHold to talk", elem_id="lerni-talk-bonus",
+                              elem_classes="lerni-talk")
+                with gr.Row(elem_classes="lerni-type"):
+                    answer_box = gr.Textbox(
+                        show_label=False,
+                        placeholder="Explain it in your own words…",
+                        lines=1,
+                        max_lines=4,
+                        max_length=MAX_ANSWER,
+                        container=False,
+                        scale=4,
+                        elem_id="lerni-question-bonus",
+                    )
+                    send = gr.Button(
+                        "Send", variant="primary", scale=1, min_width=70, elem_id="lerni-send-bonus"
+                    )
+                if talks:
+                    gr.HTML(
+                        '<div class="lerni-mode" role="group" aria-label="Talk or type">'
+                        '<button type="button" data-mode="talk">🎤 Talk</button>'
+                        '<button type="button" data-mode="type">⌨️ Type</button></div>'
+                    )
+                    hide = {"elem_classes": "lerni-hide", "container": False}
+                    clip = gr.Textbox(elem_id="lerni-clip-bonus", **hide)
+                    partial = gr.Textbox(elem_id="lerni-partial-bonus", **hide)
+                    heard_btn = gr.Button(elem_id="lerni-heard-bonus", elem_classes="lerni-hide")
+                    peek = gr.Button(elem_id="lerni-peek-bonus", elem_classes="lerni-hide")
+                skip = gr.Button("Skip", size="sm")
+            # a typed question (v4.11): its picture, the answer field, and Check
+            with gr.Column(
+                elem_id="lerni-dock-typed", visible=False, elem_classes="lerni-dock"
+            ) as tdock:
+                drawing = gr.HTML(padding=False)  # a picture's blocks; empty for a word
+                with gr.Row(elem_classes="lerni-type"):
+                    typed_box = gr.Textbox(
+                        show_label=False,
+                        lines=1,
+                        max_lines=1,
+                        max_length=TYPED_MAX,
+                        container=False,
+                        scale=4,
+                        elem_id="lerni-typed",
+                    )  # race.js: no autocorrect
+                    check = gr.Button(
+                        "Check", variant="primary", scale=1, min_width=80,
+                        elem_classes="lerni-check",
+                    )  # race.js counts it as a tap
+            # a writing race (v4.14): the checklist, the paragraph, Check, and Done
+            with gr.Column(
+                elem_id="lerni-dock-write", visible=False, elem_classes="lerni-dock"
+            ) as wdock:
+                checklist = gr.HTML(padding=False)
+                para_box = gr.Textbox(
                     show_label=False,
-                    placeholder="Explain it in your own words…",
-                    lines=1,
-                    max_lines=4,
-                    max_length=MAX_ANSWER,
+                    placeholder="Write your paragraph here…",
+                    lines=5,
+                    max_lines=10,
+                    max_length=MAX_PARAGRAPH,
                     container=False,
-                    scale=4,
-                    elem_id="lerni-question-bonus",
-                )
-                send = gr.Button(
-                    "Send", variant="primary", scale=1, min_width=70, elem_id="lerni-send-bonus"
-                )
-            if talks:
-                gr.HTML(
-                    '<div class="lerni-mode" role="group" aria-label="Talk or type">'
-                    '<button type="button" data-mode="talk">🎤 Talk</button>'
-                    '<button type="button" data-mode="type">⌨️ Type</button></div>'
-                )
-                hide = {"elem_classes": "lerni-hide", "container": False}
-                clip = gr.Textbox(elem_id="lerni-clip-bonus", **hide)
-                partial = gr.Textbox(elem_id="lerni-partial-bonus", **hide)
-                heard_btn = gr.Button(elem_id="lerni-heard-bonus", elem_classes="lerni-hide")
-                peek = gr.Button(elem_id="lerni-peek-bonus", elem_classes="lerni-hide")
-            skip = gr.Button("Skip", size="sm")
-        # a typed question (v4.11): its picture, the answer field, and Check
-        with gr.Column(
-            elem_id="lerni-dock-typed", visible=False, elem_classes="lerni-dock"
-        ) as tdock:
-            drawing = gr.HTML(padding=False)  # a picture's blocks; empty for a word
-            with gr.Row(elem_classes="lerni-type"):
-                typed_box = gr.Textbox(
-                    show_label=False,
-                    lines=1,
-                    max_lines=1,
-                    max_length=TYPED_MAX,
-                    container=False,
-                    scale=4,
-                    elem_id="lerni-typed",
-                )  # race.js: no autocorrect
-                check = gr.Button(
-                    "Check", variant="primary", scale=1, min_width=80, elem_classes="lerni-check"
-                )  # race.js counts it as a tap
-        # a writing race (v4.14): the checklist, the paragraph, Check, and Done
-        with gr.Column(
-            elem_id="lerni-dock-write", visible=False, elem_classes="lerni-dock"
-        ) as wdock:
-            checklist = gr.HTML(padding=False)
-            para_box = gr.Textbox(
-                show_label=False,
-                placeholder="Write your paragraph here…",
-                lines=5,
-                max_lines=10,
-                max_length=MAX_PARAGRAPH,
-                container=False,
-                elem_id="lerni-paragraph",
-            )  # race.js: no autocorrect, capitals, or spell check
-            with gr.Row():
-                para_check = gr.Button("Check", variant="primary", min_width=90)
-                para_done = gr.Button("Done", min_width=90, visible=False)
-        note = gr.Markdown(elem_id="lerni-note")
-        # at the finish: up to two nearby ideas to talk about in Chat (v3.36)
-        with gr.Column(visible=False, elem_classes="lerni-explore") as explore:
-            gr.Markdown("Want to find out more?")
-            with gr.Row():
-                topic_btns = [
-                    gr.Button(visible=False, elem_classes="lerni-topic") for _ in range(2)
-                ]
-        go = gr.Button("Race!", variant="primary", elem_classes="lerni-go")
-        next_btn = gr.Button(
-            "Next", variant="primary", elem_classes="lerni-go", visible=False, elem_id="lerni-next"
-        )  # race.js holds it while the why is said
-        shown = gr.State(("", 0))  # the race id and question number on screen
-        # tiles are built once at startup, one per car in each list; each player sees theirs
-        with gr.Column() as garage_box:  # out of sight while racing, so the race has the screen
-            mine_title = gr.Markdown("### 🅿️ My cars", elem_id="lerni-place-garage")
-            with gr.Row(elem_classes=["lerni-tiles", "lerni-bays"]):
-                mine = {c.id: tile(c) for c in garage.cars}
-            gr.Markdown("### 🛒 Showroom")
-            with gr.Row(elem_classes="lerni-tiles"):
-                shop = {c.id: shop_tile(c) for c in garage.cars}
-            coming_title = gr.Markdown(visible=False)  # v4.17: covered cars and their day
-            with gr.Row(elem_classes="lerni-tiles"):
-                coming = {c.id: covered_tile(c) for c in garage.coming}
+                    elem_id="lerni-paragraph",
+                )  # race.js: no autocorrect, capitals, or spell check
+                with gr.Row():
+                    para_check = gr.Button("Check", variant="primary", min_width=90)
+                    para_done = gr.Button("Done", min_width=90, visible=False)
+            note = gr.Markdown(elem_id="lerni-note")
+            # at the finish: up to two nearby ideas to talk about in Chat (v3.36)
+            with gr.Column(visible=False, elem_classes="lerni-explore") as explore:
+                gr.Markdown("Want to find out more?")
+                with gr.Row():
+                    topic_btns = [
+                        gr.Button(visible=False, elem_classes="lerni-topic") for _ in range(2)
+                    ]
+            go = gr.Button("Race!", variant="primary", elem_classes="lerni-go")
+            next_btn = gr.Button(
+                "Next", variant="primary", elem_classes="lerni-go", visible=False,
+                elem_id="lerni-next",
+            )  # race.js holds it while the why is said
+            duel_btn = gr.Button(
+                "🃏 Duel", visible=False, elem_classes="lerni-go", elem_id="lerni-place-duel"
+            )  # v4.23: between races, once they own a real car
+            shown = gr.State(("", 0))  # the race id and question number on screen
+            # tiles are built once at startup, one per car in each list; each player sees theirs
+            with gr.Column() as garage_box:  # out of sight while racing, so the race has the screen
+                mine_title = gr.Markdown("### 🅿️ My cars", elem_id="lerni-place-garage")
+                with gr.Row(elem_classes=["lerni-tiles", "lerni-bays"]):
+                    mine = {c.id: tile(c) for c in garage.cars}
+                gr.Markdown("### 🛒 Showroom")
+                with gr.Row(elem_classes="lerni-tiles"):
+                    shop = {c.id: shop_tile(c) for c in garage.cars}
+                coming_title = gr.Markdown(visible=False)  # v4.17: covered cars and their day
+                with gr.Row(elem_classes="lerni-tiles"):
+                    coming = {c.id: covered_tile(c) for c in garage.coming}
+        # the duel keeps its level beside the points; its answers join the race ledger
+        duels = DuelDesk(garage, points, DuelStore(points.root.parent),
+                         ledger=desk.ledger if desk is not None else None)
+        duel = DuelPanel(duels, points, lambda r: viewer_of(r), header_stars, games_body,
+                         duel_btn, _picture, speech)
 
     outputs = [
         header_stars,
@@ -895,6 +909,7 @@ def games_tab(
         para_box,
         para_check,
         para_done,
+        duel_btn,
     ]
 
     def garage_updates(p: Points | None) -> list[Any]:
@@ -1064,7 +1079,18 @@ def games_tab(
                 value="Check again" if writes and race.graded is not None else "Check",
             ),
             gr.update(visible=writing and race.graded is not None),  # Done, after a first try
+            duel_update(viewer, p, race),
         ]
+
+    def duel_update(viewer: Viewer | None, p: Points | None, race: Race | None) -> Any:
+        # 🃏 Duel shows between races, once they own a real car with stats (v4.23)
+        if viewer is None or p is None or not (race is None or race.done):
+            return gr.update(visible=False)
+        fresh = news.unseen(p.news.get("seen", ""))  # popping now: the marker shows at once
+        new = news.marked("duel", p.news, date.today()) or (
+            fresh is not None and fresh.place == "duel")
+        return gr.update(visible=duels.can_play(viewer.username),
+                         value="🃏 Duel ✨ NEW" if new else "🃏 Duel")
 
     def viewer_of(request: gr.Request) -> Viewer | None:
         viewer = signin.viewer(request.username)  # re-read on every request
@@ -1081,6 +1107,8 @@ def games_tab(
         if desk is not None and viewer is not None:
             desk.drop(viewer.username)  # leaving a race drops it
             desk.prefill(viewer.username, supervised=viewer.role is Role.SUPERVISED)
+        if viewer is not None:
+            duels.drop(viewer.username)  # and a duel too
         return screen(viewer, None, "" if desk else NO_CLAUDE)
 
     def on_go(request: gr.Request) -> list[Any]:
@@ -1263,7 +1291,9 @@ def games_tab(
         if viewer is None or item is None:
             return [gr.update(visible=False), gr.update(), gr.update()]
         points.news_shown(viewer.username, item.version, date.today())  # the marker's first day
-        html_line = f'<div class="lerni-news-line">{html.escape(item.line)}</div>'
+        html_line = (  # data-place: where Show me scrolls to
+            f'<div class="lerni-news-line" data-place="{item.place}">{html.escape(item.line)}</div>'
+        )
         return [gr.update(visible=True), html_line]
 
     def on_news_voice(request: gr.Request) -> Any:
@@ -1291,7 +1321,10 @@ def games_tab(
         on_news_voice, None, read_clip, **PRIVATE)
     news_ok.click(on_news_done, None, news_box, **PRIVATE)
     news_show.click(on_news_done, None, news_box, **PRIVATE, js="""() => {
-        document.getElementById('lerni-place-garage')?.scrollIntoView({behavior: 'smooth'}); }""")
+        const place = document.querySelector('.lerni-news-line')?.dataset.place || 'garage';
+        document.getElementById('lerni-place-' + place)?.scrollIntoView({behavior: 'smooth'}); }""")
+    duel.wire(refresh, outputs)
+    tab.select(lambda: duel.view(None, None), None, duel.outputs, **PRIVATE)  # leaving closes it
     # Race hides while questions are written, so extra taps can't start more races
     # the note says why it waits; progress only on the hidden Race button, so no "processing"
     # over the hero, the card, and every garage car ("hidden" still shows it on HTML)

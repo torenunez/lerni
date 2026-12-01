@@ -17,13 +17,14 @@ class News:
     """One release's news: its version, the spot it's about, and the line the student sees."""
 
     version: str
-    place: str  # where Show me goes and the marker sits: "garage"
+    place: str  # where Show me goes and the marker sits: "garage" or "duel"
     line: str
 
 
 # newest last; a line is short, kind, and says what to look for
 NEWS = (
     News("4.19", "garage", "🆕 Your cars have Spec cards now, and a 🏆 for your best!"),
+    News("4.23", "duel", "🆕 Duel the bot with your own cars! Pick the stat you think wins."),
 )
 MARK_DAYS = 5  # the ✨ NEW marker shows this many days from the first time the news popped
 

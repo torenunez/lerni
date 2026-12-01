@@ -243,6 +243,18 @@ body[data-lerni-hold] #lerni-next { opacity: 0.5; pointer-events: none; }  /* wh
 /* v4.17: a covered car is its dark shape (light in dark mode), with its day on the next one */
 .lerni-covered img { filter: brightness(0); opacity: 0.75; }
 .dark .lerni-covered img { filter: brightness(0) invert(1); opacity: 0.6; }
+/* v4.23: the stat duel; your card's rows are buttons with what each stat means */
+.lerni-duel-stat { min-height: 56px !important; font-size: 17px !important;
+  white-space: pre-line !important; line-height: 1.3 !important; }
+.lerni-duel-card { display: flex; flex-direction: column; gap: 2px; font-size: 16px;
+  border: 1px solid var(--border-color-primary); border-radius: 12px; padding: 8px; }
+.lerni-duel-card img, .lerni-duel-card svg { width: 100%; max-width: 280px; height: auto;
+  align-self: center; }
+.lerni-duel-down { align-items: center; justify-content: center; min-height: 110px;
+  font-size: 18px; text-align: center; background: var(--background-fill-secondary); }
+.lerni-duel-played { background: #FAEEDA; color: #633806; border-radius: 6px;
+  padding: 2px 6px; font-weight: 600; }  /* the stat this round was played on */
+.lerni-duel-ask p, .lerni-duel-line p { font-size: 18px; }  /* the question, result, and why */
 .lerni-when { align-self: flex-start; margin-top: 2px; padding: 1px 8px; border-radius: 8px;
   font-size: 14px; background: var(--block-background-fill); }
 .lerni-when.lerni-next { background: #e1f5ee; color: #085041; font-weight: 600; }
