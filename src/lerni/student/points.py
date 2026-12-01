@@ -39,6 +39,7 @@ class Points:
     hearts: list[str] = field(default_factory=list)  # covered cars they want (v4.17)
     arrived: dict[str, str] = field(default_factory=dict)  # car id -> the day it arrived
     delivery: str = ""  # the next delivery day; "" before the first, or with none to come
+    news: dict[str, str] = field(default_factory=dict)  # v4.19.2: "seen", "shown", and "day"
 
     def races_today(self, today: date) -> int:
         """How many races they started today."""
@@ -73,7 +74,8 @@ class PointsStore:
         return Points(int(data.get("balance", 0)), list(data.get("cars", [STARTER])),
                       str(data.get("car", STARTER)), list(data.get("awards", [])),
                       dict(data.get("races", {})), list(data.get("hearts", [])),
-                      dict(data.get("arrived", {})), str(data.get("delivery", "")))
+                      dict(data.get("arrived", {})), str(data.get("delivery", "")),
+                      {str(k): str(v) for k, v in dict(data.get("news") or {}).items()})
 
     def _change(self, username: str, fn: Callable[[Points], T]) -> T:
         with self._lock(username):  # only the server writes points, so a thread lock is enough
@@ -81,6 +83,21 @@ class PointsStore:
             result = fn(p)
             write_json_atomic(self._path(username), {"schema": 1, **asdict(p)})
             return result
+
+    def news_shown(self, username: str, version: str, today: date) -> None:
+        """Note the day a news line first popped, for its ✨ NEW marker (v4.19.2)."""
+        if self.get(username).news.get("shown") == version:
+            return  # noted already: no write on every visit
+        def apply(p: Points) -> None:
+            if p.news.get("shown") != version:  # the first time this one shows
+                p.news.update(shown=version, day=today.isoformat())
+        self._change(username, apply)
+
+    def news_seen(self, username: str, version: str) -> None:
+        """They tapped Show me or Got it: this line never pops again."""
+        def apply(p: Points) -> None:
+            p.news["seen"] = version
+        self._change(username, apply)
 
     def award(self, username: str, award_id: str, source: Literal["race", "chat"],
               amount: int, today: date | None = None) -> int:

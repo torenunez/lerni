@@ -229,6 +229,10 @@ body[data-lerni-hold] #lerni-next { opacity: 0.5; pointer-events: none; }  /* wh
 .lerni-usd { font-size: 20px; font-weight: 700; }
 .lerni-like, .lerni-card details { font-size: 14px; }
 .lerni-buy { min-height: 48px !important; font-size: 16px !important; }
+/* v4.19.2: what's new, a bright card at the top of Games */
+.lerni-news { border: 2px solid #EF9F27; background: #FAEEDA; border-radius: 12px;
+  padding: 10px !important; }
+.lerni-news-line { color: #633806; font-size: 18px; font-weight: 600; }
 /* v4.19: My cars as parking bays: dashed lines, and a car still to win as a grey outline */
 .lerni-bays .lerni-tile { border: none; border-left: 2px dashed var(--border-color-primary);
   border-radius: 0; }
