@@ -19,6 +19,7 @@ from lerni.student.students import check_username, default_data_dir
 
 STARTER = "starter"  # every player starts with this car
 CHAT_CAP = 30  # Chat points a day
+DUEL_CAP = 10  # stat duel points a day (v4.23): races stay the main way to earn
 RACES_PER_DAY = 10
 T = TypeVar("T")
 
@@ -99,9 +100,9 @@ class PointsStore:
             p.news["seen"] = version
         self._change(username, apply)
 
-    def award(self, username: str, award_id: str, source: Literal["race", "chat"],
+    def award(self, username: str, award_id: str, source: Literal["race", "chat", "duel"],
               amount: int, today: date | None = None) -> int:
-        """Add points once per ``award_id``; Chat stops at the day's cap.
+        """Add points once per ``award_id``; Chat and duels stop at their day's cap.
 
         Returns:
             The points added (0 for a repeat or a full day).
@@ -112,10 +113,11 @@ class PointsStore:
             if any(a["id"] == award_id for a in p.awards):
                 return 0  # a double tap, a refresh, or a late repeat
             give = amount
-            if source == "chat":
+            cap = {"chat": CHAT_CAP, "duel": DUEL_CAP}.get(source)  # races have no cap
+            if cap is not None:
                 so_far = sum(a["amount"] for a in p.awards
-                             if a["source"] == "chat" and a["day"] == day.isoformat())
-                give = min(amount, CHAT_CAP - so_far)
+                             if a["source"] == source and a["day"] == day.isoformat())
+                give = min(amount, cap - so_far)
             if give <= 0:
                 return 0
             _record(p, award_id, source, give, day)

@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from lerni.student.points import CHAT_CAP, RACES_PER_DAY, PointsError, PointsStore
+from lerni.student.points import CHAT_CAP, DUEL_CAP, RACES_PER_DAY, PointsError, PointsStore
 
 DAY = date(2026, 10, 13)
 
@@ -60,3 +60,14 @@ def test_review_a_broken_points_file_is_moved_aside_and_an_unreadable_one_kept(t
     finally:
         path.chmod(0o600)
     assert store.get("sam").balance == 3
+
+
+def test_duel_stars_count_once_and_stop_at_ten_a_day(tmp_path):
+    # v4.23: the duel earns ⭐ for maths, but races stay the main way to earn
+    store = PointsStore(tmp_path)
+    assert store.award("sam", "duel-a-0", "duel", 1, DAY) == 1
+    assert store.award("sam", "duel-a-0", "duel", 1, DAY) == 0  # a double tap
+    for n in range(1, DUEL_CAP + 3):
+        store.award("sam", f"duel-a-{n}", "duel", 1, DAY)
+    assert store.get("sam").balance == DUEL_CAP
+    assert store.award("sam", "duel-b-0", "duel", 1, DAY + timedelta(days=1)) == 1

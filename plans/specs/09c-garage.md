@@ -18,7 +18,7 @@ Agreed with the admin on 2026-11-19. Builds on [spec 09](09-play-and-points.md) 
 |---|---|
 | v4.17, New arrivals | Covered cars under the Showroom, a ❤️ on each, and the one coming next marked "Arrives Friday" |
 | v4.19, Spec cards and a garage to park in | The same stats on every car, and the garage as parking bays |
-| v4.20, Stat duel | A card game with their own cars |
+| v4.23, Stat duel | A card game with their own cars |
 
 ## New arrivals (v4.17)
 
@@ -35,11 +35,19 @@ Agreed with the admin on 2026-11-19. Builds on [spec 09](09-play-and-points.md) 
 - **The garage as parking bays,** with grey outlines of the cars not owned yet ("N of M"), in place of the tile list.
 - **The stats in race questions (v4.19.1):** the question writer sees every stat of the cars in reach, and each set carries a bridge question, "the idea behind it": how something in an interest works (an engine's cylinders, a turbo, electric motors), worked out with a goal's skill.
 
-## Stat duel (v4.20)
+## Stat duel (v4.23)
 
-- **A game in Games** with only the student's own cards, against a bot: pick a stat, the higher one wins.
-- **Later levels** ask how many seconds faster, rounding, or horsepower per tonne.
-- **Fixed maths and no Claude calls,** like Pit stop.
+- **A game in Games** ([plan](../v4.23-stat-duel.md)): 🃏 Duel under Race!, once the student owns a real car. Five rounds of their own cars against the bot's, which can be any garage car here (never a covered one).
+- **Pick a stat:** horsepower, 0–60, or top speed. Each carries a few words on what it means; the better number wins, and for 0–60 that's fewer seconds.
+- **Then one question by level:**
+  1. what the stats mean (horsepower, acceleration, top speed), including "more push isn't always quicker";
+  2. which number wins;
+  3. rounding;
+  4. how many more;
+  5. also seconds quicker.
+- **The level moves every 5 answers,** and the first round of every duel asks a meaning question.
+- **⭐:** 1 per right answer, at most 10 a day. Fixed maths and no Claude calls.
+- **Later:** horsepower per tonne, and a car science ladder ([to-do](../../docs/todo.md)).
 
 ## Measured
 
