@@ -200,6 +200,9 @@ wrong choices plausible; 4, two steps or a comparison, wrong choices common mist
 5, a what-if or work back from an answer, wrong choices near misses; 6, three steps or the \
 wrong step in a rival's worked answer, wrong choices near misses only a careful thinker \
 catches.
+- Numbers in a question must make it answerable: never a rounding question whose answer is \
+0 (40 to the nearest hundred), and never ask which of two numbers is more, bigger, or \
+quicker when they're equal.
 - Short questions (under {MAX_QUESTION} characters) in short sentences and everyday words, \
 and short choices (under {MAX_CHOICE}).
 - Never violence, weapons, sexual content, self-harm, drugs, anything scary or sad, anything \

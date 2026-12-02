@@ -5,6 +5,7 @@
     .venv/bin/python scripts/eval_race.py words     # only words-alone questions (v4.6.2): 1 call
     .venv/bin/python scripts/eval_race.py levels    # one goal at levels 1, 5, 6 (v4.6.4): 3 calls
     .venv/bin/python scripts/eval_race.py bridges   # the idea behind an interest (v4.19.1): 1 call
+    .venv/bin/python scripts/eval_race.py numbers   # answerable numbers (v4.25): 1 call
 
 Uses the admin's Claude account. Add one case for each problem seen.
 """
@@ -126,6 +127,34 @@ def bridges() -> list:
     ]
 
 
+def numbers() -> list:
+    """Answerable numbers (v4.25, from the admin's labels): no rounding question whose answer
+    is 0, and no "which is quicker" between two cars with the same 0–60."""
+    m = InterestMap()
+    add_goal(m, "Place value", "rounding to the nearest ten and hundred")
+    add_goal(m, "Acceleration")
+    add_interest(m, "race cars").days = [date.today().isoformat()]
+    twins = [Car("sn", "McLaren Senna", 300, "#000", "", 1_000_000, 2.8, "4.0L twin-turbo V8",
+                 789, "Rear-wheel drive", top_speed_mph=208),
+             Car("ms", "McLaren 720S", 120, "#000", "", 300_000, 2.8, "4.0L twin-turbo V8",
+                 710, "Rear-wheel drive", top_speed_mph=212)]  # the same 0–60
+    slots = deal(m, ["Place value", "Acceleration"], {}, random.Random(7))
+    raw = ClaudeCodeQuizzer().write(QUIZ_SYSTEM, quiz_input(
+        m, date.today(), True, cars=twins, plan=slots, car_fact="0–60"))
+    kept = check_questions(raw, m)
+    for q in kept:
+        print(f"[{q.goal}] {q.question} → {q.choices} ✓{q.choices[q.answer]}")
+    rounds_to_zero = [q for q in kept if "round" in q.question.casefold()
+                      and q.choices[q.answer].strip() == "0"]
+    tied = [q for q in kept if "Senna" in q.question and "720S" in q.question
+            and re.search(r"quick|fast|sooner|0.?60", q.question, re.I)]
+    return [
+        ("a set is written", len(kept) >= 5),
+        ("no rounding question answers 0", not rounds_to_zero),
+        ("the two cars with the same 0–60 aren't compared on it", not tied),
+    ]
+
+
 # what only a picture or a sound shows: a note's look, a tune (v4.6.2)
 SEEN_OR_HEARD = re.compile(r"\b(looks?|hollow|filled|stem|shaded|sounds? like|hear|listen)\b")
 STAFF = re.compile(r"\b(line|lines|space|spaces|staff)\b")  # in words is fine; shown to read
@@ -171,14 +200,15 @@ def levels(one: InterestMap) -> list[tuple[str, bool]]:
         print(f"--- level {level}")
         sets = write(one, levels={goal.id: level})
         # 5 questions make a race, after the checks drop any
+        print(f"kept {len(sets)}")  # how close to the line, run to run
         results.append((f"level {level} still makes a race", len(sets) >= 5))
     return results
 
 
 def main() -> None:
-    if sys.argv[1:] in (["quality"], ["words"], ["levels"], ["bridges"]):  # one case alone
+    if sys.argv[1:] in (["quality"], ["words"], ["levels"], ["bridges"], ["numbers"]):
         case = {"quality": quality, "words": words, "levels": lambda: levels(levels_map()),
-                "bridges": bridges}
+                "bridges": bridges, "numbers": numbers}  # one case alone
         for name, ok in case[sys.argv[1]]():
             print("PASS" if ok else "FAIL", name)
         return
