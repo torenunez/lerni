@@ -200,10 +200,10 @@ v3.19 (race questions from the garage), v3.20 (a map journal and nightly backups
     - `line`: one kind sentence, at most 120 characters;
     - `care`: true if the answer says they're hurt or unsafe.
   - **The tiers:**
-    - nailed: every key idea, correct;
-    - partly: at least one key idea;
-    - tried: a real attempt in their own words;
-    - none: blank, emojis, or off-topic.
+    - nailed: the how or why right, even missing a smaller key idea (v4.26, the admin's grades);
+    - partly: a key idea, but not the how or why;
+    - tried: a reason, a how, or a comparison, even a wrong one;
+    - none: only a fact or feeling about the topic, the question repeated, blank, or off-topic.
 - **Safety:**
   - The grader follows the supervised safety rules.
   - With `care`, the card shows Chat's caring words instead of feedback, with no points; that one answer goes to the conversation log, as a worrying message in Chat does, and the results log gets a `care` flag (changed in review).
