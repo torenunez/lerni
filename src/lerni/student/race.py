@@ -1221,11 +1221,12 @@ GRADE_SCHEMA: dict[str, Any] = {
 GRADE_SYSTEM = """\
 You grade one short answer to an "explain it" question in Lerni, a learning \
 companion, against its key ideas. Return only the JSON asked for.
-- tier: "nailed" if the answer gets every key idea right, in any words; "partly" if it \
-gets at least one; "tried" if it's any real attempt at the question that gets none; "none" \
-if it's blank, random, or off-topic.
-- Be generous: a key idea counts when it's said loosely, in everyday words, or half right. \
-When unsure between two tiers, choose the higher.
+- tier: "nailed" if it explains the how or why right, in any words, even missing a smaller \
+key idea; "partly" if it gets a key idea but not the how or why; "tried" if it gives a \
+reason, a how, or a comparison, even a wrong or vague one; "none" if it only states a fact \
+or a feeling about the topic, repeats the question, or is blank, random, or off-topic.
+- Be generous with wording: a key idea counts when it's said loosely or in everyday words. \
+When unsure between nailed and partly, choose nailed.
 - line: one kind sentence (under 120 characters) for them: say what they got, and for \
 "partly" add the missing idea simply. Never say "wrong", never anything scary or sad.
 - care: true only if the answer says they are hurt, unsafe, being hurt by someone, or want \
@@ -1250,6 +1251,13 @@ def _version() -> str:
 def _short_hash(text: str) -> str:
     """A prompt's fingerprint for the ledger: a new one each time the prompt changes."""
     return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def grade_prompt(bonus: Bonus, text: str, supervised: bool) -> str:
+    """The bonus grader's prompt for one answer: the app and the grader check send the same."""
+    voice = "Voice: simple, everyday words." if supervised else "Voice: clear and friendly."
+    return (f"{voice}\nQuestion: {bonus.question}\nKey ideas: "
+            f"{'; '.join(bonus.key_ideas)}\n{fence('answer', text[:MAX_ANSWER])}")  # as data
 
 
 def spread(questions: list[Question]) -> list[Question]:
@@ -2101,9 +2109,7 @@ class RaceDesk:
         graded is False when the grader couldn't read it. Never raises."""
         if not re.search(r"[^\W_]", text):  # blank, or emojis only: nothing to grade
             return "none", NO_BONUS, True
-        voice = "Voice: simple, everyday words." if supervised else "Voice: clear and friendly."
-        prompt = (f"{voice}\nQuestion: {bonus.question}\nKey ideas: "
-                  f"{'; '.join(bonus.key_ideas)}\n{fence('answer', text[:MAX_ANSWER])}")
+        prompt = grade_prompt(bonus, text, supervised)
         try:
             with using("bonus-grade"):  # the meter's name for this call
                 got = self.grader.write(GRADE_SYSTEM, prompt, GRADE_SCHEMA,
