@@ -52,7 +52,7 @@ multilingual-e5-small's GGUF wouldn't load in llama.cpp, so it isn't in the tabl
 
 - **Where:** in `_write`, on each try's new questions (probes included) and bonus questions (see [When it runs](#when-it-runs)), beside the word match, never instead of it. Every other check stays word-only: the start and prefill re-checks (`fits`), `_take_bonus`, `_due`, and why lines.
 - **What's compared:** each candidate's text (question, idea, and key ideas) against the map's removed names.
-- **When it's dropped:** at a cosine of **0.55** or more with any removed name, *and* more than with its own goal's name. A probe has no goal, so the cut alone decides.
+- **When it's dropped:** at a cosine of **0.48** or more (0.55 until v4.25, which set it from the admin's labels) with any removed name, *and* more than with its own goal's name. A probe has no goal, so the cut alone decides.
   - On the made-up pairs, that catches 63% of close pairs, with 1 false match in 23.
   - On real labels, the rule about the candidate's own goal took the false matches to zero.
 - **Goals win:** a removed name at **0.80** or more with an active goal's name, or with an area that has goals, is skipped by every race check, by meaning and by word. It still steers Chat away (the map block is unchanged).

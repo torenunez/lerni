@@ -13,7 +13,9 @@ from typing import Protocol
 from lerni.student.concepts import normalize
 from lerni.student.interests import InterestMap
 
-ASIDE = 0.55  # a question this close to a removed name is about it (and closer than its goal)
+# a question this close to a removed name is about it (and closer than its goal); set from
+# the admin's 24 labels (v4.25): it caught 4 of 6 unwanted rows, where 0.55 caught 1
+ASIDE = 0.48
 REPEAT = 0.91  # two idea labels this close are one idea (measured on real labels)
 GOALS_WIN = 0.80  # a removed name this close to a goal or an area doesn't block it
 
