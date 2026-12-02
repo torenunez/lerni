@@ -1,0 +1,111 @@
+{
+ "schema": 1,
+ "note": "Made-up answers, graded by the admin in a session (2026-12-02); no real student's text.",
+ "bonus": [
+  {
+   "question": "Explain how a car's brakes slow it down.",
+   "key_ideas": [
+    "brake pads press on the wheels",
+    "rubbing (friction) slows the wheels",
+    "the motion turns into heat"
+   ],
+   "answers": [
+    {
+     "text": "When you push the pedal the pads squeeze the wheels and rub, and the rubbing slows them and makes them hot",
+     "grade": "nailed"
+    },
+    {
+     "text": "the brakes squeeze the wheel so it rubs and slows down",
+     "grade": "nailed"
+    },
+    {
+     "text": "you push the brake pedal with your foot",
+     "grade": "tried"
+    },
+    {
+     "text": "it stops cuz the brakes are strong",
+     "grade": "tried"
+    },
+    {
+     "text": "rubbing makes heat like when you rub your hands",
+     "grade": "tried"
+    },
+    {
+     "text": "mclaren p1 is the fastest car",
+     "grade": "none"
+    },
+    {
+     "text": "brakes are like a stop button for the car",
+     "grade": "tried"
+    }
+   ]
+  },
+  {
+   "question": "Why do sharks have so many sharp teeth?",
+   "key_ideas": [
+    "to grab and hold slippery prey",
+    "lost teeth are replaced by new ones",
+    "sharp edges cut food into pieces"
+   ],
+   "answers": [
+    {
+     "text": "so they can catch slippery fish and not let go and when a tooth falls out a new one grows",
+     "grade": "nailed"
+    },
+    {
+     "text": "to bite fish and cut them up into small bits",
+     "grade": "nailed"
+    },
+    {
+     "text": "they have like 5 rows of teeth",
+     "grade": "none"
+    },
+    {
+     "text": "because they are predators",
+     "grade": "tried"
+    },
+    {
+     "text": "sharks are scary",
+     "grade": "none"
+    },
+    {
+     "text": "why do sharks have teeth?",
+     "grade": "none"
+    }
+   ]
+  },
+  {
+   "question": "Explain why an electric car speeds up so fast from a stop.",
+   "key_ideas": [
+    "an electric motor gives its full push right away",
+    "it doesn't wait for an engine to rev up or change gears"
+   ],
+   "answers": [
+    {
+     "text": "the electric motor pushes all the way right away, it doesnt have to wait for the engine to get going",
+     "grade": "nailed"
+    },
+    {
+     "text": "electric motors give all their power at once",
+     "grade": "nailed"
+    },
+    {
+     "text": "because it has a big battery",
+     "grade": "tried"
+    },
+    {
+     "text": "it doesnt have gears so it just goes",
+     "grade": "partly"
+    },
+    {
+     "text": "electric cars are quiet",
+     "grade": "none"
+    },
+    {
+     "text": "idk",
+     "grade": "none"
+    }
+   ]
+  }
+ ]
+}
