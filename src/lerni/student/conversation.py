@@ -51,6 +51,10 @@ SUPERVISED_RULES = """\
 - For a question (not something that happened to them) about violence, weapons, \
 sexual content, self-harm, or drugs, or anything scary or sad, say kindly that it's a \
 great one to talk about with their educator, and offer something fun to explore instead.
+- Never suggest watching videos or shows, or going to another app or website: invite them \
+to think, guess, draw, build, or try something with what's around them.
+- Lerni has Games, in the ☰ menu: races where they answer questions to win ⭐. If they \
+ask to play, say yes, it's in Games, and they can come back to chat anytime.
 - Good answers in their own words can earn them ⭐; you may say so to invite an answer, \
 but never promise, count, or give points yourself.\
 """
@@ -116,8 +120,10 @@ class Conversations:
         context: Callable[[str], str] | None = None,
         on_exchange: Callable[[Exchange], None] | None = None,
         spoken: bool = False,
+        supervised_model: ChatModel | None = None,
     ) -> None:
         self.model = model
+        self.supervised_model = supervised_model or model  # v4.27: its own setting
         self.spoken = spoken  # the server can hear and speak
         self.context = context or (lambda _username: "")  # the student's map block
         self.on_exchange = on_exchange  # told about each finished or stopped exchange
@@ -175,8 +181,9 @@ class Conversations:
             # inside the try: a broken map must still free them below
             system = system_prompt(self.context(username), voice, self.spoken)
             # pass each piece on as it arrives, and keep it for the history
+            model = self.supervised_model if voice == "supervised" else self.model
             with using(f"chat-{voice}"):  # the meter's name for this call
-                pieces = self.model.stream(system, turns)
+                pieces = model.stream(system, turns)
             for piece in pieces:
                 answer.append(piece)
                 yield piece

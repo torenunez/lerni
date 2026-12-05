@@ -40,6 +40,7 @@ from lerni.student.upload import UPLOAD_SCHEMA, UploaderUnavailable, UploadSourc
 from lerni.student.usage import Usage
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_SUPERVISED_MODEL = "claude-sonnet-5-5"  # supervised Chat; v4.27's blind comparison sets it
 TIMEOUT_SECONDS = 120
 CHAT_TIMEOUT_SECONDS = 60
 DEFAULT_TAGGER_MODEL = "claude-haiku-5-5"  # small and fast: it runs after every answer

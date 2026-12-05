@@ -83,3 +83,10 @@ def test_with_voice_on_lerni_knows_it_can_hear_and_speak():
     model = FakeModel()
     list(Conversations(model).ask("sam", "Can you hear me?"))  # voice off: no such claim
     assert "aloud" not in model.calls[0][0]
+
+
+def test_supervised_chat_has_its_own_model():
+    main, small = FakeModel(), FakeModel()
+    convos = Conversations(main, supervised_model=small)
+    list(convos.ask("sam", "Why is the sky blue?", voice="supervised"))
+    assert small.calls and not main.calls  # v4.27: the independent model is unused

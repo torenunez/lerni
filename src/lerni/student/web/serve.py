@@ -8,19 +8,24 @@ from typing import Any
 
 MODEL_ENV = "LERNI_CLAUDE_MODEL"
 TAGGER_ENV = "LERNI_TAGGER_MODEL"
+SUPERVISED_ENV = "LERNI_SUPERVISED_CHAT_MODEL"  # the switch back, with no code change
 
 
-def _claude_chat(usage: Any = None) -> Any:
-    """Return the Claude Code chat model for Chat if the CLI is installed, else ``None``."""
+def _claude_chat(usage: Any = None, supervised: bool = False) -> Any:
+    """Return the Claude Code chat model for Chat (or supervised Chat) if the CLI is installed,
+    else ``None``."""
     from lerni.student.adapters.claude_code import (
         DEFAULT_MODEL,
+        DEFAULT_SUPERVISED_MODEL,
         ClaudeCodeChat,
         claude_cli_available,
     )
 
     if not claude_cli_available():
         return None
-    return ClaudeCodeChat(model=os.environ.get(MODEL_ENV, DEFAULT_MODEL), usage=usage)
+    env, default = (SUPERVISED_ENV, DEFAULT_SUPERVISED_MODEL) if supervised else (
+        MODEL_ENV, DEFAULT_MODEL)
+    return ClaudeCodeChat(model=os.environ.get(env, default), usage=usage)
 
 
 def _claude_tagger(usage: Any = None) -> Any:
@@ -151,6 +156,7 @@ def serve(
     version = running_version()
     app = build_app(
         chat_model=chat,
+        supervised_chat_model=_claude_chat(usage, supervised=True),  # its own setting (v4.27)
         tagger=tagger,
         uploader=_claude_uploader(usage),
         quizzer=_claude_quizzer(usage),
