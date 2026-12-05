@@ -363,6 +363,7 @@ def build_app(
     *,
     data_root: Path | None = None,
     chat_model: ChatModel | None = None,
+    supervised_chat_model: ChatModel | None = None,
     tagger: Tagger | None = None,
     uploader: Uploader | None = None,
     label: str = "",
@@ -378,6 +379,8 @@ def build_app(
         data_root: The home server's data folder; defaults to ``$LERNI_STUDENT_DATA``
             or ``~/.lerni/student``.
         chat_model: Claude behind an adapter for Ask Lerni; ``None`` turns it off.
+        supervised_chat_model: Ask Lerni's model for supervised students (v4.27); ``None``
+            uses ``chat_model``.
         tagger: Claude behind an adapter for the map; ``None`` leaves maps unchanged
             (exchanges are still logged).
         uploader: Claude behind an adapter for Upload; ``None`` turns it off.
@@ -544,7 +547,11 @@ def build_app(
         educator_chats.checker = quizzer  # answer keys are checked blind (v4.9)
     conversations = (
         Conversations(
-            chat_model, context=keeper.context, on_exchange=keeper.after, spoken=speech is not None
+            chat_model,
+            context=keeper.context,
+            on_exchange=keeper.after,
+            spoken=speech is not None,
+            supervised_model=supervised_chat_model,
         )
         if chat_model
         else None

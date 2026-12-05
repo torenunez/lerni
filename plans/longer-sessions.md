@@ -83,8 +83,9 @@
 - **The bar to switch:**
   - at least 90% agreement on `answered`;
   - `skip` catches every case Haiku catches; *Replaced 2026-11-18:* no misses in 60 skip cases (rule of three: a miss rate under 5%), counted in skip cases, not exchanges: likely about 600 exchanges (about 3 weeks). A person settles each disagreement;
-  - no false merges in a reviewed sample.
-- **Then:** local first, with Haiku taking the cases where they disagree or the local output is malformed.
+  - no false merges in a reviewed sample;
+  - *Replaced 2026-12-04:* `answered` agreement measured within each value, not overall (always giving the common answer would pass 90%), and a person also reviews about 20 agreements, since both can be wrong. Invalid outputs, latency, and memory are reported.
+- **Then:** local first, with Haiku taking the cases where they disagree or the local output is malformed. *Replaced 2026-12-04* (that needs a Haiku call every exchange): Haiku only on what code can detect (a timeout, invalid output, the local service down), with about 1 exchange in 10 still compared (2% would be under one a day), a person settling disagreements. One test that a failing local service falls back, and a setting to switch back.
 - **Next candidates, each measured the same way:**
   - the area sorter, by embeddings alone (no language model);
   - bonus grading, local first, but Claude on "partly" and on anything about care.
